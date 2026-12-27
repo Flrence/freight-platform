@@ -77,3 +77,23 @@ jobs:
 
       - name: Lint Markdown
         run: npx --yes markdownlint-cli2@0.20.0 "**/*.md"
+
+
+  decisions:
+    name: ADR checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Required sections and index
+        run: bash scripts/check-adr.sh
+
+  diagrams:
+    name: Diagrams render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Render every diagram
+        run: bash scripts/check-diagrams.sh

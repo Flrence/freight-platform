@@ -1,0 +1,22 @@
+flowchart LR
+    subgraph own["Платформа грузоперевозок"]
+        CAT["Catalog — Каталог и тарификация<br/>поддерживающий"]
+        ORD["Ordering — Управление заказами<br/>основной"]
+        EXE["Execution — Исполнение перевозок<br/>поддерживающий"]
+    end
+    MAP["Яндекс Карты"]
+    MAIL["Почтовый сервис"]
+    CAT -->|"поставщик — потребитель<br/>допуск, предложения, цена"| ORD
+    CAT -->|"поставщик — потребитель<br/>ресурсы, принадлежность, доступность"| EXE
+    ORD -->|"поставщик — потребитель<br/>принятый заказ, груз, сроки"| EXE
+    EXE -->|"поставщик — потребитель<br/>назначение, этапы, факт доставки"| ORD
+    CAT -->|"ACL<br/>адреса, расстояние, время"| MAP
+    EXE -->|"ACL<br/>время перемещения"| MAP
+    CAT -->|"ACL<br/>подтверждение email, приглашение"| MAIL
+    ORD -->|"ACL<br/>факты для уведомлений"| MAIL
+    classDef core fill:#FBF0EC,stroke:#E2603A,color:#16202E
+    classDef sup fill:#ECF6F4,stroke:#3E9E8F,color:#16202E
+    classDef ext fill:#F1F3F6,stroke:#5B6472,color:#16202E
+    class ORD core
+    class CAT,EXE sup
+    class MAP,MAIL ext

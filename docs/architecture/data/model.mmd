@@ -1,0 +1,204 @@
+erDiagram
+    ACCOUNTS {
+        uuid id PK
+        text email UK
+        text password_hash
+        text role
+        text status
+        uuid carrier_id FK
+        timestamptz created_at
+    }
+    CARRIERS {
+        uuid id PK
+        text name
+        text moderation_status
+        timestamptz created_at
+    }
+    DRIVERS {
+        uuid id PK
+        uuid account_id FK, UK
+        uuid carrier_id FK
+        timestamptz created_at
+    }
+    VEHICLES {
+        uuid id PK
+        uuid carrier_id FK
+        text plate
+        numeric capacity_kg
+        numeric length_m
+        numeric width_m
+        numeric height_m
+        bool available
+        timestamptz created_at
+    }
+    TARIFFS {
+        uuid id PK
+        uuid carrier_id FK
+        numeric rate
+        text parameters
+        bool active
+        timestamptz created_at
+    }
+    ACCESS_TOKENS {
+        uuid id PK
+        uuid account_id FK
+        text token_hash UK
+        text purpose
+        timestamptz expires_at
+        timestamptz used_at
+        timestamptz created_at
+    }
+    SESSIONS {
+        uuid id PK
+        uuid account_id FK
+        timestamptz expires_at
+        timestamptz revoked_at
+        timestamptz created_at
+    }
+    REFRESH_TOKENS {
+        uuid id PK
+        uuid session_id FK
+        text token_hash UK
+        uuid previous_token_id FK, UK
+        timestamptz expires_at
+        timestamptz used_at
+        timestamptz created_at
+    }
+    ORDERS {
+        uuid id PK
+        uuid customer_id FK
+        uuid carrier_id FK
+        uuid previous_order_id FK
+        text cargo_type
+        text cargo_description
+        numeric mass_kg
+        numeric cargo_length_m
+        numeric cargo_width_m
+        numeric cargo_height_m
+        text pickup_address
+        text delivery_address
+        numeric distance_km
+        numeric rate_snapshot
+        numeric cargo_factor_snapshot
+        numeric mass_factor_snapshot
+        bigint minimum_minor_snapshot
+        bigint price_minor
+        text currency
+        text status
+        text urgency
+        timestamptz pickup_at
+        timestamptz response_deadline
+        timestamptz confirmed_at
+        text confirmation_mode
+        timestamptz created_at
+    }
+    TRIPS {
+        uuid id PK
+        uuid order_id FK, UK
+        text status
+        bigint version
+        timestamptz planned_start
+        timestamptz planned_end
+        timestamptz delivered_at
+        timestamptz created_at
+    }
+    ASSIGNMENTS {
+        uuid id PK
+        uuid trip_id FK
+        uuid driver_id FK
+        uuid vehicle_id FK
+        uuid actor_id FK
+        text reason
+        timestamptz planned_start
+        timestamptz planned_end
+        timestamptz released_at
+        timestamptz created_at
+    }
+    TRIP_EVENTS {
+        uuid id PK
+        uuid trip_id FK
+        uuid actor_id FK
+        text stage
+        text problem_description
+        timestamptz occurred_at
+        timestamptz created_at
+    }
+    RESOURCE_STATES {
+        uuid id PK
+        uuid driver_id FK, UK
+        uuid vehicle_id FK, UK
+        uuid actual_trip_id FK
+        bool reconciled
+        timestamptz created_at
+    }
+    CANCELLATIONS {
+        uuid id PK
+        uuid order_id FK
+        uuid requester_id FK
+        uuid approver_id FK
+        text status
+        text reason
+        timestamptz created_at
+    }
+    DISPUTES {
+        uuid id PK
+        uuid order_id FK
+        uuid opened_by FK
+        uuid resolved_by FK
+        text status
+        text reason
+        text resolution
+        timestamptz resolved_at
+        timestamptz created_at
+    }
+    NOTIFICATIONS {
+        uuid id PK
+        uuid account_id FK
+        uuid order_id FK
+        text kind
+        text body
+        text email_status
+        timestamptz read_at
+        timestamptz created_at
+    }
+    COMMAND_RECEIPTS {
+        uuid id PK
+        uuid account_id FK
+        text operation
+        text request_key
+        text request_hash
+        text result
+        timestamptz created_at
+    }
+
+    CARRIERS |o--o{ ACCOUNTS : membership
+    ACCOUNTS ||--o| DRIVERS : identity
+    CARRIERS ||--o{ DRIVERS : employs
+    CARRIERS ||--o{ VEHICLES : owns
+    CARRIERS ||--o{ TARIFFS : defines
+    ACCOUNTS ||--o{ ACCESS_TOKENS : verifies
+    ACCOUNTS ||--o{ SESSIONS : authenticates
+    SESSIONS ||--o{ REFRESH_TOKENS : family
+    REFRESH_TOKENS |o--o| REFRESH_TOKENS : rotation
+    ACCOUNTS ||--o{ ORDERS : customer
+    CARRIERS ||--o{ ORDERS : carrier
+    ORDERS |o--o{ ORDERS : previous
+    ORDERS ||--o| TRIPS : execution
+    TRIPS ||--o{ ASSIGNMENTS : history
+    DRIVERS ||--o{ ASSIGNMENTS : driver
+    VEHICLES ||--o{ ASSIGNMENTS : vehicle
+    ACCOUNTS ||--o{ ASSIGNMENTS : actor
+    TRIPS ||--o{ TRIP_EVENTS : records
+    ACCOUNTS ||--o{ TRIP_EVENTS : actor
+    DRIVERS |o--o| RESOURCE_STATES : driver
+    VEHICLES |o--o| RESOURCE_STATES : vehicle
+    TRIPS |o--o{ RESOURCE_STATES : actual
+    ORDERS ||--o{ CANCELLATIONS : requests
+    ACCOUNTS |o--o{ CANCELLATIONS : requester
+    ACCOUNTS |o--o{ CANCELLATIONS : approver
+    ORDERS ||--o{ DISPUTES : disputes
+    ACCOUNTS ||--o{ DISPUTES : opener
+    ACCOUNTS |o--o{ DISPUTES : resolver
+    ACCOUNTS ||--o{ NOTIFICATIONS : recipient
+    ORDERS ||--o{ NOTIFICATIONS : subject
+    ACCOUNTS ||--o{ COMMAND_RECEIPTS : commands

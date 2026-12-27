@@ -1,0 +1,32 @@
+flowchart TB
+ C["Заказчик · человек"]
+ R["Представитель перевозчика · человек"]
+ D["Водитель · человек"]
+ A["Администратор · человек"]
+ subgraph S["Платформа грузоперевозок"]
+ W["Web<br/>React 19 / TypeScript 5 — предложение<br/>Заказы, каталог, администрирование · ЛР 8"]
+ N["Android<br/>Kotlin 2 / Android 10+ — предложение<br/>Задания и этапы · ЛР 8, уточнить"]
+ API["API<br/>Python 3.13 / FastAPI 0.115 — подтверждённый стек; точную версию сверить<br/>Catalog, Ordering, Execution · ЛР 3А–3Б"]
+ DB[("PostgreSQL 17 — подтверждённый стек; точную версию сверить<br/>Заказы, рейсы, ресурсы · ЛР 4А")]
+ end
+ M["Яндекс Карты"]
+ E["Почтовый сервис"]
+ H["Мониторинг · план ЛР 7"]
+ C -->|"Заказы · HTTPS"| W
+ R -->|"Назначения · HTTPS"| W
+ A -->|"Модерация · HTTPS"| W
+ D -->|"Работа в приложении · локальный UI"| N
+ W -->|"Команды и запросы · JSON/HTTPS"| API
+ N -->|"Заказы и этапы · JSON/HTTPS"| API
+ API -->|"Чтение и запись · SQL/TCP"| DB
+ API -->|"Маршруты · HTTPS"| M
+ API -->|"Письма · SMTP/TLS, предложение"| E
+ H -->|"GET /health · HTTPS"| API
+ classDef actor fill:#E8EEF7,stroke:#4A7DB5,color:#16202E
+ classDef sys fill:#FBF0EC,stroke:#E2603A,color:#16202E
+ classDef store fill:#ECF6F4,stroke:#3E9E8F,color:#16202E
+ classDef ext fill:#F1F3F6,stroke:#5B6472,color:#16202E
+ class C,R,D,A actor
+ class W,N,API sys
+ class DB store
+ class M,E,H ext
