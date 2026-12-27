@@ -96,4 +96,8 @@ jobs:
         with:
           node-version: '22'
       - name: Render every diagram
+        env:
+          # Use the runner's Chrome, which is covered by Ubuntu's AppArmor profile.
+          PUPPETEER_EXECUTABLE_PATH: /opt/google/chrome/chrome
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: bash scripts/check-diagrams.sh
