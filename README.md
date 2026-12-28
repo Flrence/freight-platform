@@ -38,7 +38,15 @@ uv run python -m freight_platform
 
 ### В контейнерах
 
-Контейнерный запуск будет доступен после добавления Dockerfile и Compose на шагах 11–12 ЛР 3А. Понадобятся Docker и Docker Compose. Из корня репозитория: `docker compose up -d --build`; затем проверьте `/health` по адресу выше. Остановка: `docker compose down`.
+Понадобятся Docker и Docker Compose. Из корня репозитория выполните:
+
+```sh
+docker compose up -d --build
+docker compose ps
+curl -fsS http://localhost:8080/health
+```
+
+В Windows PowerShell используйте `curl.exe` вместо `curl`. Ожидаемый ответ: `{"status":"ok"}`. Compose запускает API и PostgreSQL 17 с демонстрационными настройками; для этого режима копировать `.env.example` не требуется. Порт БД наружу не публикуется. Остановка: `docker compose down`; именованный том с данными при этом сохраняется.
 
 ### Тесты и проверки качества
 
