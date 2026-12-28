@@ -25,9 +25,44 @@
 
 ## Как запустить
 
-На текущем этапе программный код отсутствует — проект находится на стадии подготовки документации и инфраструктуры.
+### Локально
 
-Инструкции по запуску будут добавлены в модуле 07.
+Нужны Git и `uv`. Версия Python закреплена в `.python-version`; при необходимости `uv` скачает её сам. Из корня репозитория подготовьте настройки: `cp .env.example .env` (в PowerShell — `Copy-Item .env.example .env`). Если `.env` уже настроен, не перезаписывайте его.
+
+```sh
+uv sync --locked
+uv run python -m freight_platform
+```
+
+Откройте [проверку живости](http://localhost:8080/health), [версию и среду](http://localhost:8080/version) или [Swagger UI](http://localhost:8080/docs). Для локального запуска PostgreSQL пока не требуется: сервис проверяет формат DSN, но не подключается к БД.
+
+### В контейнерах
+
+Контейнерный запуск будет доступен после добавления Dockerfile и Compose на шагах 11–12 ЛР 3А. Понадобятся Docker и Docker Compose. Из корня репозитория: `docker compose up -d --build`; затем проверьте `/health` по адресу выше. Остановка: `docker compose down`.
+
+### Тесты и проверки качества
+
+```sh
+uv run pytest
+uv run pytest --cov=src/freight_platform --cov-report=term-missing --cov-fail-under=75
+uv run ruff format --check .
+uv run ruff check .
+uv run mypy src/
+```
+
+### Конфигурация
+
+Переменные окружения имеют приоритет над `.env`. Рабочий `.env` не коммитится; в репозитории хранится только демонстрационный образец.
+
+| Переменная | По умолчанию | Назначение |
+|---|---|---|
+| `PORT` | `8080` | Порт API, целое число от 1 до 65535 |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warning` или `error` |
+| `ENVIRONMENT` | `development` | `development`, `test` или `production`; последние два пишут журнал в JSON |
+| `APP_VERSION` | `0.0.0-dev` | Версия, возвращаемая в `/version` |
+| `DATABASE_URL` | Нет | Обязательный адрес PostgreSQL, например `postgresql://freight:freight@localhost:5432/freight` для локальной разработки |
+
+Без `DATABASE_URL`, с неверным значением настройки или с неизвестным ключом в `.env` сервис не запускается. Неизвестные переменные, установленные в самой оболочке, игнорируются.
 
 ## Как внести изменение
 
