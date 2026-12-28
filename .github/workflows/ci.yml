@@ -104,9 +104,9 @@ jobs:
         run: |
           docker run -d --name freight-probe -p 127.0.0.1:8080:8080 \
             -e DATABASE_URL=postgresql://test:test@127.0.0.1:1/freight freight-platform:ci
-          curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 2 \
-            --fail --silent --show-error http://127.0.0.1:8080/health |
-            jq -e '.status == "ok"'
+          response=$(curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 2 \
+            --fail --silent --show-error http://127.0.0.1:8080/health)
+          jq -e '.status == "ok"' <<< "$response"
       - name: Print container logs on failure
         if: failure()
         run: docker logs freight-probe || true
