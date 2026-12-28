@@ -1,8 +1,11 @@
 """Exercise the actual HTTP composition on PostgreSQL."""
 
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from uuid import UUID
 
+import asyncpg
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
@@ -21,6 +24,35 @@ def endpoint(order: int) -> str:
     return f"/v1/orders/60000000-0000-4000-8000-{order:012d}/assignments"
 
 
+async def release_with_legacy_columns(url: str, order: int) -> None:
+    connection = await asyncpg.connect(url)
+    try:
+        order_id = UUID(f"60000000-0000-4000-8000-{order:012d}")
+        assert (
+            await connection.execute(
+                """
+            UPDATE assignments a SET released_at = now(), reason = 'test release'
+            FROM trips t WHERE t.id = a.trip_id AND t.order_id = $1
+        """,
+                order_id,
+            )
+            == "UPDATE 1"
+        )
+        assert (
+            await connection.fetchval(
+                """
+            SELECT r.reason FROM assignment_transitions r
+            JOIN assignments a ON a.id = r.assignment_id
+            JOIN trips t ON t.id = a.trip_id WHERE t.order_id = $1
+        """,
+                order_id,
+            )
+            == "test release"
+        )
+    finally:
+        await connection.close()
+
+
 def test_competing_requests_and_persistence_across_api_restart(migrated_url: str) -> None:
     settings = Settings(database_url=PostgresDsn(migrated_url), environment="test")
     start = Barrier(2)
@@ -33,12 +65,15 @@ def test_competing_requests_and_persistence_across_api_restart(migrated_url: str
         results = dict(workers.map(assign, (1, 2)))
         assert sorted(results.values()) == [201, 409]
         winner = next(order for order, status in results.items() if status == 201)
+        loser = next(order for order, status in results.items() if status == 409)
         assert client.post(endpoint(3), json=PAIR).status_code == 201
 
     with TestClient(create_app(settings)) as client:
         assert client.post(endpoint(winner), json=PAIR).status_code == 409
         foreign_vehicle = {**PAIR, "vehicle_id": "40000000-0000-4000-8000-000000000003"}
         assert client.post(endpoint(4), json=foreign_vehicle).status_code == 422
+        asyncio.run(release_with_legacy_columns(migrated_url, winner))
+        assert client.post(endpoint(loser), json=PAIR).status_code == 201
 
 
 def test_database_unavailable_is_a_safe_error(settings: Settings) -> None:
