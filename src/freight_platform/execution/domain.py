@@ -25,6 +25,10 @@ class TravelTimeUnavailableError(AssignmentError):
     """Resource availability cannot be confirmed without travel time."""
 
 
+class AssignmentStorageUnavailableError(AssignmentError):
+    """The assignment transaction could not be completed."""
+
+
 @dataclass(frozen=True)
 class TimeRange:
     starts_at: datetime
