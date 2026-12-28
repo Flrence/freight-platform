@@ -79,6 +79,41 @@ jobs:
         run: npx --yes markdownlint-cli2@0.20.0 "**/*.md"
 
 
+  backend:
+    name: Backend checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.14.0"
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run --frozen ruff format --check .
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen mypy src/
+      - run: uv run --frozen pytest --cov=src/freight_platform --cov-report=term-missing --cov-fail-under=75
+
+  image:
+    name: Docker image builds and answers /health
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t freight-platform:ci .
+      - name: Check liveness without PostgreSQL
+        run: |
+          docker run -d --name freight-probe -p 127.0.0.1:8080:8080 \
+            -e DATABASE_URL=postgresql://test:test@127.0.0.1:1/freight freight-platform:ci
+          response=$(curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 2 \
+            --fail --silent --show-error http://127.0.0.1:8080/health)
+          jq -e '.status == "ok"' <<< "$response"
+      - name: Print container logs on failure
+        if: failure()
+        run: docker logs freight-probe || true
+      - name: Remove probe container
+        if: always()
+        run: docker rm -f freight-probe || true
+
   decisions:
     name: ADR checks
     runs-on: ubuntu-latest
