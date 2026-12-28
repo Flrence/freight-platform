@@ -1,5 +1,9 @@
 """Application factory."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import asyncpg
 import structlog
 from fastapi import FastAPI
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -15,8 +19,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     runtime_settings = settings if settings is not None else get_settings()
     configure_logging(runtime_settings.log_level, runtime_settings.environment)
 
-    app = FastAPI(title="Freight Platform API", version=runtime_settings.app_version)
-    app.state.assignment_inputs = assignments.AssignmentInputs()
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # A lazy pool keeps liveness independent of PostgreSQL.
+        async with asyncpg.create_pool(
+            str(runtime_settings.database_url),
+            min_size=0,
+            max_size=10,
+            timeout=5,
+            command_timeout=5,
+        ) as pool:
+            app.state.assignment_pool = pool
+            structlog.get_logger().info("assignment_pool_started")
+            yield
+        structlog.get_logger().info("assignment_pool_closed")
+
+    app = FastAPI(
+        title="Freight Platform API", version=runtime_settings.app_version, lifespan=lifespan
+    )
+    app.state.assignment_inputs = None
     app.add_middleware(BaseHTTPMiddleware, dispatch=request_context)
     app.include_router(system.router)
     app.include_router(assignments.router)

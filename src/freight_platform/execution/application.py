@@ -1,6 +1,7 @@
 """Execute a primary assignment using explicit dependencies."""
 
 from collections.abc import Callable, Iterable
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -27,6 +28,10 @@ class AssignmentStore(Protocol):
 
 
 TravelPolicy = Callable[[str, str, timedelta], None]
+
+
+class AssignmentCommand(Protocol):
+    async def assign(self, order_id: str, pair: Assignment) -> Trip: ...
 
 
 @dataclass
@@ -64,6 +69,35 @@ class AssignTrip:
         trip = Trip(self.new_id(), order_id, pair, period)
         self.store.add(trip)
         self.publish(trip)
+        return trip
+
+    async def assign(self, order_id: str, pair: Assignment) -> Trip:
+        return self.execute(order_id, pair)
+
+
+class AssignmentTransaction(Protocol):
+    async def load(self, order_id: str, pair: Assignment) -> AssignmentStore: ...
+    async def save(self, trip: Trip) -> None: ...
+
+
+@dataclass
+class PersistAssignment:
+    transaction: Callable[[], AbstractAsyncContextManager[AssignmentTransaction]]
+    now: Callable[[], datetime]
+    new_id: Callable[[], UUID]
+    publish: Callable[[Trip], None]
+    check_travel: TravelPolicy
+
+    async def assign(self, order_id: str, pair: Assignment) -> Trip:
+        staged: list[Trip] = []
+        async with self.transaction() as transaction:
+            snapshot = await transaction.load(order_id, pair)
+            trip = AssignTrip(
+                snapshot, self.now, self.new_id, staged.append, self.check_travel
+            ).execute(order_id, pair)
+            await transaction.save(trip)
+        for event in staged:
+            self.publish(event)
         return trip
 
 

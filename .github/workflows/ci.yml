@@ -92,11 +92,14 @@ jobs:
       - run: uv run --frozen ruff format --check .
       - run: uv run --frozen ruff check .
       - run: uv run --frozen mypy src/ tests/test_assignment_service.py
-      - run: uv run --frozen pytest --cov=src/freight_platform --cov-report=term-missing --cov-fail-under=75
+      - name: Unit, HTTP, migrations and PostgreSQL integration tests
+        run: uv run --frozen pytest --cov=src/freight_platform --cov-report=term-missing --cov-fail-under=75
       - name: boundaries
         run: uv run --frozen python scripts/check_execution.py boundaries
       - name: language
         run: uv run --frozen python scripts/check_execution.py language
+      - name: Parameterized SQL
+        run: uv run --frozen python scripts/check_execution.py sql
 
   image:
     name: Docker image builds and answers /health

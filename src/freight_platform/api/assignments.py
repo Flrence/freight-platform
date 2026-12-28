@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from freight_platform.api.dependencies import assignment_service
 from freight_platform.execution.adapters import AssignmentInputs as AssignmentInputs
-from freight_platform.execution.application import AssignTrip
+from freight_platform.execution.application import AssignmentCommand
 from freight_platform.execution.domain import (
     AcceptedOrder as AcceptedOrder,
 )
@@ -17,6 +17,7 @@ from freight_platform.execution.domain import (
     Assignment,
     AssignmentConflictError,
     AssignmentError,
+    AssignmentStorageUnavailableError,
     InvalidAssignmentError,
     OrderNotFoundError,
     TravelTimeUnavailableError,
@@ -28,6 +29,7 @@ _ERROR_STATUS: dict[type[AssignmentError], int] = {
     InvalidAssignmentError: 422,
     AssignmentConflictError: 409,
     TravelTimeUnavailableError: 503,
+    AssignmentStorageUnavailableError: 503,
 }
 
 
@@ -47,11 +49,11 @@ class AssignmentResponse(AssignmentRequest):
 async def create_assignment(
     order_id: str,
     payload: AssignmentRequest,
-    service: Annotated[AssignTrip, Depends(assignment_service)],
+    service: Annotated[AssignmentCommand, Depends(assignment_service)],
 ) -> AssignmentResponse:
     """Create the first assignment for an accepted order."""
     try:
-        trip = service.execute(order_id, Assignment(payload.driver_id, payload.vehicle_id))
+        trip = await service.assign(order_id, Assignment(payload.driver_id, payload.vehicle_id))
     except AssignmentError as error:
         raise HTTPException(_ERROR_STATUS[type(error)], str(error)) from error
     return AssignmentResponse(

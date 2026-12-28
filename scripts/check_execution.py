@@ -60,9 +60,35 @@ def language_errors() -> list[str]:
     return errors
 
 
+def sql_errors() -> list[str]:
+    path = SOURCE / "execution/postgres.py"
+    tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+    statements = {
+        node.targets[0].id
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and len(node.targets) == 1
+        and isinstance(node.targets[0], ast.Name)
+        and isinstance(node.value, ast.Constant)
+        and isinstance(node.value.value, str)
+    }
+    return [
+        f"{path.name}:{node.lineno}: SQL must be a static named constant"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"execute", "executemany", "fetch", "fetchrow", "fetchval"}
+        and (
+            not node.args
+            or not isinstance(node.args[0], ast.Name)
+            or node.args[0].id not in statements
+        )
+    ]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("check", choices=["boundaries", "language"])
+    parser.add_argument("check", choices=["boundaries", "language", "sql"])
     args = parser.parse_args()
     if args.check == "boundaries":
         errors = [
@@ -72,8 +98,10 @@ def main() -> None:
                 (SOURCE / f"execution/{layer}.py").read_text(encoding="utf-8-sig"), layer
             )
         ]
-    else:
+    elif args.check == "language":
         errors = language_errors()
+    else:
+        errors = sql_errors()
     if errors:
         raise SystemExit("\n".join(errors))
 

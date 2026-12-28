@@ -34,19 +34,55 @@ uv sync --locked
 uv run python -m freight_platform
 ```
 
-Откройте [проверку живости](http://localhost:8080/health), [версию и среду](http://localhost:8080/version) или [Swagger UI](http://localhost:8080/docs). Для локального запуска PostgreSQL пока не требуется: сервис проверяет формат DSN, но не подключается к БД.
+Откройте [проверку живости](http://localhost:8080/health), [версию и среду](http://localhost:8080/version) или [Swagger UI](http://localhost:8080/docs). Для назначения укажите в `DATABASE_URL` доступную БД PostgreSQL 17 и предварительно выполните `uv run --locked alembic upgrade head`. Живость и версия по-прежнему не требуют подключения к БД.
 
 ### В контейнерах
 
 Понадобятся Docker и Docker Compose. Из корня репозитория выполните:
 
 ```sh
-docker compose up -d --build
+docker compose up -d --build --wait
+docker compose run --rm --no-deps api alembic upgrade head
 docker compose ps
 curl -fsS http://localhost:8080/health
 ```
 
-В Windows PowerShell используйте `curl.exe` вместо `curl`. Ожидаемый ответ: `{"status":"ok"}`. Compose запускает API и PostgreSQL 17 с демонстрационными настройками; для этого режима копировать `.env.example` не требуется. Порт БД наружу не публикуется. Остановка: `docker compose down`; именованный том с данными при этом сохраняется.
+В Windows PowerShell используйте `curl.exe` вместо `curl`. Ожидаемый ответ: `{"status":"ok"}`. API доступен только на loopback, порт БД не публикуется. Копировать `.env.example` для Compose не нужно. Остановка: `docker compose down`; именованный том сохраняется. `/health` проверяет процесс, а не применение миграций.
+
+### Демонстрация PostgreSQL (ЛР 4А)
+
+После запуска Compose и применения миграций загрузите демонстрационные данные:
+
+```sh
+docker compose exec -T db psql -U freight -d freight -v ON_ERROR_STOP=1 < seeds/01_assignment_demo.sql
+```
+
+Для Windows PowerShell:
+
+```powershell
+$OutputEncoding = [System.Text.Encoding]::UTF8
+Get-Content -Raw -Encoding UTF8 seeds/01_assignment_demo.sql |
+    docker compose exec -T db psql -U freight -d freight -v ON_ERROR_STOP=1
+```
+
+В [Swagger UI](http://127.0.0.1:8080/docs) откройте
+`POST /v1/orders/{order_id}/assignments`.
+
+1. Передайте заказ `60000000-0000-4000-8000-000000000001` и тело
+   `{"driver_id":"30000000-0000-4000-8000-000000000001","vehicle_id":"40000000-0000-4000-8000-000000000001"}`.
+   Ожидается `201`.
+2. То же тело для заказа `60000000-0000-4000-8000-000000000002` даёт
+   `409`: заняты ресурсы на пересекающемся интервале.
+3. Выполните `docker compose down`, затем `docker compose up -d --wait` без
+   удаления тома. Повтор первого запроса даёт `409`; строку можно проверить
+   командой `docker compose exec db psql -U freight -c "TABLE assignments;"`.
+
+Наполнение повторяемое и не сбрасывает предыдущие назначения; для повторной
+демонстрации с чистыми данными поднимите отдельный проект Compose с `-p`. Это
+стенд первичного назначения М09, без аутентификации и внешней маршрутизации.
+Конкурентные запросы и циклы миграций проверяются командой
+`uv run --locked pytest -m postgres` при запущенном Docker; для проверок без Docker
+используйте `uv run --locked pytest -m "not postgres"`.
 
 ### Ручная демонстрация назначения (ЛР 3Б)
 
