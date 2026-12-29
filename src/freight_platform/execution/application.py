@@ -13,6 +13,7 @@ from freight_platform.execution.domain import (
     AssignmentConflictError,
     InvalidAssignmentError,
     OrderNotFoundError,
+    ResourceBusyError,
     TimeRange,
     TravelTimeUnavailableError,
     Trip,
@@ -56,7 +57,7 @@ class AssignTrip:
             if not existing.assignment.shares_resource(pair):
                 continue
             if period.overlaps(existing.period):
-                raise AssignmentConflictError("A resource is already assigned in this interval")
+                raise ResourceBusyError("A resource is already assigned in this interval")
             if existing.period.ends_at <= period.starts_at:
                 self.check_travel(
                     existing_order.dropoff, order.pickup, period.starts_at - existing.period.ends_at

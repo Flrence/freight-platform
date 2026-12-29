@@ -21,6 +21,10 @@ class AssignmentConflictError(AssignmentError):
     """The order or a selected resource is no longer available."""
 
 
+class ResourceBusyError(AssignmentConflictError):
+    """A selected resource is assigned to an overlapping trip."""
+
+
 class TravelTimeUnavailableError(AssignmentError):
     """Resource availability cannot be confirmed without travel time."""
 

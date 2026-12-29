@@ -82,4 +82,9 @@ def test_database_unavailable_is_a_safe_error(settings: Settings) -> None:
         assert client.get("/health").status_code == 200
         response = client.post(endpoint(1), json=PAIR)
         assert response.status_code == 503
-        assert response.json() == {"detail": "Assignment storage is unavailable"}
+        assert response.json() == {
+            "type": "urn:freight:problem:unavailable",
+            "title": "Service unavailable",
+            "status": 503,
+            "request_id": response.headers["X-Request-ID"],
+        }
