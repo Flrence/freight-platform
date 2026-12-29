@@ -107,12 +107,16 @@ erDiagram
         uuid trip_id FK
         uuid driver_id FK
         uuid vehicle_id FK
-        uuid actor_id FK
-        text reason
         timestamptz planned_start
         timestamptz planned_end
-        timestamptz released_at
+        bool is_active
         timestamptz created_at
+    }
+    ASSIGNMENT_TRANSITIONS {
+        uuid assignment_id PK, FK
+        timestamptz released_at
+        uuid actor_id FK
+        text reason
     }
     TRIP_EVENTS {
         uuid id PK
@@ -187,7 +191,8 @@ erDiagram
     TRIPS ||--o{ ASSIGNMENTS : history
     DRIVERS ||--o{ ASSIGNMENTS : driver
     VEHICLES ||--o{ ASSIGNMENTS : vehicle
-    ACCOUNTS ||--o{ ASSIGNMENTS : actor
+    ASSIGNMENTS ||--o| ASSIGNMENT_TRANSITIONS : release
+    ACCOUNTS |o--o{ ASSIGNMENT_TRANSITIONS : actor
     TRIPS ||--o{ TRIP_EVENTS : records
     ACCOUNTS ||--o{ TRIP_EVENTS : actor
     DRIVERS |o--o| RESOURCE_STATES : driver

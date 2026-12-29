@@ -14,7 +14,7 @@ async def test_migrations_three_cycles(postgres_url: str) -> None:
     for _ in range(3):
         migrate(postgres_url, "upgrade", "head")
         async with asyncpg.create_pool(postgres_url, min_size=1, max_size=1) as pool:
-            assert await pool.fetchval("SELECT version_num FROM alembic_version") == "0004"
+            assert await pool.fetchval("SELECT version_num FROM alembic_version") == "0005"
             assert (
                 await pool.fetchval("""
                 SELECT count(*) FROM pg_constraint WHERE conname IN
@@ -28,11 +28,11 @@ async def test_migrations_three_cycles(postgres_url: str) -> None:
             assert await pool.fetchval("SELECT to_regclass('assignment_transitions')") is None
         migrate(postgres_url, "upgrade", "head")
         async with asyncpg.create_pool(postgres_url, min_size=1, max_size=1) as pool:
-            assert await pool.fetchval("SELECT version_num FROM alembic_version") == "0004"
+            assert await pool.fetchval("SELECT version_num FROM alembic_version") == "0005"
         migrate(postgres_url, "downgrade", "base")
 
 
-async def test_expand_backfills_and_mirrors_legacy_releases(postgres_url: str) -> None:
+async def test_expand_and_contract_preserve_release_details(postgres_url: str) -> None:
     migrate(postgres_url, "upgrade", "0003")
     try:
         await seed_database(postgres_url)
@@ -51,11 +51,48 @@ async def test_expand_backfills_and_mirrors_legacy_releases(postgres_url: str) -
                        planned_start, planned_end, now(), 'legacy'
                 FROM trips
             """)
-        migrate(postgres_url, "upgrade", "head")
+        migrate(postgres_url, "upgrade", "0004")
         async with asyncpg.create_pool(postgres_url, min_size=1, max_size=1) as pool:
             assert await pool.fetchval("SELECT reason FROM assignment_transitions") == "legacy"
-            await pool.execute("UPDATE assignments SET reason = 'updated'")
+            await pool.execute("""
+                UPDATE assignments SET reason = 'updated',
+                    actor_id = '20000000-0000-4000-8000-000000000001'
+            """)
             assert await pool.fetchval("SELECT reason FROM assignment_transitions") == "updated"
+            await pool.execute("UPDATE assignment_transitions SET reason = 'mismatch'")
+        with pytest.raises(AssertionError, match="must be reconciled before contraction"):
+            migrate(postgres_url, "upgrade", "0005")
+        async with asyncpg.create_pool(postgres_url, min_size=1, max_size=1) as pool:
+            assert await pool.fetchval("SELECT version_num FROM alembic_version") == "0004"
+            await pool.execute("UPDATE assignments SET reason = 'updated'")
+            expected = await pool.fetchrow("SELECT released_at, actor_id, reason FROM assignments")
+        migrate(postgres_url, "upgrade", "0005")
+        async with asyncpg.create_pool(postgres_url, min_size=1, max_size=1) as pool:
+            assert await pool.fetchval("SELECT is_active FROM assignments") is False
+            assert (
+                await pool.fetchrow(
+                    "SELECT released_at, actor_id, reason FROM assignment_transitions"
+                )
+                == expected
+            )
+            assert (
+                await pool.fetchval("""
+                SELECT count(*) FROM information_schema.columns
+                WHERE table_name = 'assignments'
+                  AND column_name IN ('released_at', 'actor_id', 'reason')
+            """)
+                == 0
+            )
+            with pytest.raises(asyncpg.CheckViolationError, match="must match"):
+                await pool.execute("UPDATE assignments SET is_active = true")
+            with pytest.raises(asyncpg.CheckViolationError, match="cannot be removed"):
+                await pool.execute("DELETE FROM assignment_transitions")
+        migrate(postgres_url, "downgrade", "0004")
+        async with asyncpg.create_pool(postgres_url, min_size=1, max_size=1) as pool:
+            assert (
+                await pool.fetchrow("SELECT released_at, actor_id, reason FROM assignments")
+                == expected
+            )
         migrate(postgres_url, "downgrade", "0003")
         async with asyncpg.create_pool(postgres_url, min_size=1, max_size=1) as pool:
             assert await pool.fetchval("SELECT reason FROM assignments") == "updated"
@@ -126,7 +163,10 @@ async def test_active_resource_exclusion(
             ):
                 async with connection.transaction():
                     await connection.execute(insert, *args)
-            await connection.execute("UPDATE assignments SET released_at = now()")
+            await connection.execute("""
+                INSERT INTO assignment_transitions (assignment_id, released_at)
+                SELECT id, now() FROM assignments
+            """)
         assert await connection.execute(insert, *args) == "INSERT 0 1"
     finally:
         await transaction.rollback()
