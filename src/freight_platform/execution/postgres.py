@@ -51,10 +51,7 @@ _SCHEDULE = """
     FROM assignments a
     JOIN trips t ON t.id = a.trip_id
     JOIN orders o ON o.id = t.order_id
-    WHERE a.released_at IS NULL AND (a.driver_id = $1 OR a.vehicle_id = $2)
-      AND NOT EXISTS (
-          SELECT 1 FROM assignment_transitions r WHERE r.assignment_id = a.id
-      )
+    WHERE a.is_active AND (a.driver_id = $1 OR a.vehicle_id = $2)
 """
 _SAVE_TRIP = """
     INSERT INTO trips (id, order_id, status, planned_start, planned_end)

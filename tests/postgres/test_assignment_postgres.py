@@ -24,26 +24,27 @@ def endpoint(order: int) -> str:
     return f"/v1/orders/60000000-0000-4000-8000-{order:012d}/assignments"
 
 
-async def release_with_legacy_columns(url: str, order: int) -> None:
+async def release_in_journal(url: str, order: int) -> None:
     connection = await asyncpg.connect(url)
     try:
         order_id = UUID(f"60000000-0000-4000-8000-{order:012d}")
         assert (
             await connection.execute(
                 """
-            UPDATE assignments a SET released_at = now(), reason = 'test release'
-            FROM trips t WHERE t.id = a.trip_id AND t.order_id = $1
+                INSERT INTO assignment_transitions (assignment_id, released_at, reason)
+                SELECT a.id, now(), 'test release'
+                FROM assignments a JOIN trips t ON t.id = a.trip_id WHERE t.order_id = $1
         """,
                 order_id,
             )
-            == "UPDATE 1"
+            == "INSERT 0 1"
         )
         assert (
             await connection.fetchval(
                 """
             SELECT r.reason FROM assignment_transitions r
             JOIN assignments a ON a.id = r.assignment_id
-            JOIN trips t ON t.id = a.trip_id WHERE t.order_id = $1
+                JOIN trips t ON t.id = a.trip_id WHERE t.order_id = $1 AND NOT a.is_active
         """,
                 order_id,
             )
@@ -72,7 +73,7 @@ def test_competing_requests_and_persistence_across_api_restart(migrated_url: str
         assert client.post(endpoint(winner), json=PAIR).status_code == 409
         foreign_vehicle = {**PAIR, "vehicle_id": "40000000-0000-4000-8000-000000000003"}
         assert client.post(endpoint(4), json=foreign_vehicle).status_code == 422
-        asyncio.run(release_with_legacy_columns(migrated_url, winner))
+        asyncio.run(release_in_journal(migrated_url, winner))
         assert client.post(endpoint(loser), json=PAIR).status_code == 201
 
 

@@ -48,10 +48,7 @@ PREPARE schedule(uuid, uuid) AS
     FROM assignments a
     JOIN trips t ON t.id = a.trip_id
     JOIN orders o ON o.id = t.order_id
-    WHERE a.released_at IS NULL AND (a.driver_id = $1 OR a.vehicle_id = $2)
-      AND NOT EXISTS (
-          SELECT 1 FROM assignment_transitions r WHERE r.assignment_id = a.id
-      );
+    WHERE a.is_active AND (a.driver_id = $1 OR a.vehicle_id = $2);
 
 SELECT id AS history_trip_id FROM trips WHERE planned_start = '2040-01-01 01:00+00' \gset
 
