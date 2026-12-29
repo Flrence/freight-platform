@@ -1,0 +1,9 @@
+extends:
+  - recommended
+
+rules:
+  # The only declared server is the local Compose demonstration environment.
+  no-server-example.com: off
+  no-invalid-media-type-examples: error
+  no-invalid-parameter-examples: error
+  no-unused-components: error
