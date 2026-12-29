@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from freight_platform.api.dependencies import assignment_service
@@ -13,24 +13,9 @@ from freight_platform.execution.application import AssignmentCommand
 from freight_platform.execution.domain import (
     AcceptedOrder as AcceptedOrder,
 )
-from freight_platform.execution.domain import (
-    Assignment,
-    AssignmentConflictError,
-    AssignmentError,
-    AssignmentStorageUnavailableError,
-    InvalidAssignmentError,
-    OrderNotFoundError,
-    TravelTimeUnavailableError,
-)
+from freight_platform.execution.domain import Assignment
 
 router = APIRouter(tags=["execution"])
-_ERROR_STATUS: dict[type[AssignmentError], int] = {
-    OrderNotFoundError: 404,
-    InvalidAssignmentError: 422,
-    AssignmentConflictError: 409,
-    TravelTimeUnavailableError: 503,
-    AssignmentStorageUnavailableError: 503,
-}
 
 
 class AssignmentRequest(BaseModel):
@@ -52,10 +37,7 @@ async def create_assignment(
     service: Annotated[AssignmentCommand, Depends(assignment_service)],
 ) -> AssignmentResponse:
     """Create the first assignment for an accepted order."""
-    try:
-        trip = await service.assign(order_id, Assignment(payload.driver_id, payload.vehicle_id))
-    except AssignmentError as error:
-        raise HTTPException(_ERROR_STATUS[type(error)], str(error)) from error
+    trip = await service.assign(order_id, Assignment(payload.driver_id, payload.vehicle_id))
     return AssignmentResponse(
         trip_id=trip.trip_id,
         order_id=trip.order_id,

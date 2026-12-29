@@ -16,6 +16,7 @@ from freight_platform.execution.domain import (
     Assignment,
     AssignmentConflictError,
     AssignmentStorageUnavailableError,
+    ResourceBusyError,
     TimeRange,
     Trip,
 )
@@ -64,6 +65,8 @@ _SAVE_ASSIGNMENT = """
 _CONFLICT_CONSTRAINTS = {
     "trips_order_id_key",
     "assignments_one_active_per_trip",
+}
+_OVERLAP_CONSTRAINTS = {
     "assignments_driver_overlap",
     "assignments_vehicle_overlap",
 }
@@ -168,8 +171,10 @@ async def assignment_transaction(
         async with pool.acquire(timeout=5) as connection, connection.transaction():
             yield PostgresAssignmentStore(connection)
     except asyncpg.IntegrityConstraintViolationError as error:
+        if error.constraint_name in _OVERLAP_CONSTRAINTS:
+            raise ResourceBusyError("A resource is already assigned in this interval") from None
         if error.constraint_name in _CONFLICT_CONSTRAINTS:
-            raise AssignmentConflictError("The order or a resource is already assigned") from None
+            raise AssignmentConflictError("The order is already assigned") from None
         structlog.get_logger().error("assignment_integrity_error", sqlstate=error.sqlstate)
         raise AssignmentStorageUnavailableError("Assignment storage is unavailable") from None
     except (asyncpg.PostgresError, OSError, TimeoutError) as error:

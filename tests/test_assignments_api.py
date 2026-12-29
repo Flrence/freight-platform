@@ -57,7 +57,9 @@ def test_rejects_resource_overlap(
     inputs.orders["second"] = replace(first, starts_at=first.ends_at - timedelta(seconds=1))
     assert client.post("/v1/orders/first/assignments", json=PAIR).status_code == 201
 
-    assert client.post("/v1/orders/second/assignments", json=pair).status_code == 409
+    response = client.post("/v1/orders/second/assignments", json=pair)
+    assert response.status_code == 409
+    assert response.json()["type"] == "urn:freight:problem:resource-busy"
     assert "second" not in inputs.trips
 
 

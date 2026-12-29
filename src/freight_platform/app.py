@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from freight_platform.api import assignments, system
+from freight_platform.api.errors import install_error_handlers
 from freight_platform.api.middleware import request_context
 from freight_platform.config import Settings, get_settings
 from freight_platform.logging import configure_logging
@@ -38,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="Freight Platform API", version=runtime_settings.app_version, lifespan=lifespan
     )
     app.state.assignment_inputs = None
+    install_error_handlers(app)
     app.add_middleware(BaseHTTPMiddleware, dispatch=request_context)
     app.include_router(system.router)
     app.include_router(assignments.router)
