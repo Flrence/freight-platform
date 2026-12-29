@@ -1,0 +1,3730 @@
+openapi: "3.1.0"
+info:
+  title: "Freight Platform API"
+  version: "0.10.0-draft"
+  description: "Проект REST-контракта для М10. Служебные маршруты не входят в контракт."
+  license:
+    name: "MIT"
+    identifier: "MIT"
+servers:
+  -
+    url: "http://localhost:8080"
+    description: "Локальный учебный стенд"
+security:
+  -
+    AccessToken: []
+tags:
+  -
+    name: "Access"
+    description: "Аккаунты, сессии и модерация"
+  -
+    name: "Catalog"
+    description: "Ресурсы и тарифы перевозчиков"
+  -
+    name: "Orders"
+    description: "Предложения, заказы и отмены"
+  -
+    name: "Execution"
+    description: "Назначения и выполнение перевозки"
+  -
+    name: "Delivery"
+    description: "Подтверждения и споры"
+  -
+    name: "Notifications"
+    description: "Уведомления участника"
+paths:
+  "/v1/accounts":
+    post:
+      tags: ["Access"]
+      operationId: "registerAccount"
+      summary: "Создать аккаунт заказчика"
+      description: "Публичная операция."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/Credentials"
+            example:
+              email: "demo@example.invalid"
+              password: "demo-password-example"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/accounts/20000000-0000-4000-8000-000000000001"
+              example: "/v1/accounts/20000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Registration"
+              example:
+                id: "20000000-0000-4000-8000-000000000001"
+                status: "pending"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/carriers":
+    post:
+      tags: ["Access"]
+      operationId: "registerCarrier"
+      summary: "Подать заявку перевозчика"
+      description: "Публичная операция. Создаёт перевозчика и аккаунт представителя. Права перевозчика доступны после подтверждения почты и модерации."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CarrierRegistration"
+            example:
+              email: "demo@example.invalid"
+              password: "demo-password-example"
+              name: "Омск Транс"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/carriers/10000000-0000-4000-8000-000000000001"
+              example: "/v1/carriers/10000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Carrier"
+              example:
+                id: "10000000-0000-4000-8000-000000000001"
+                name: "Омск Транс"
+                moderation_status: "pending"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+    get:
+      tags: ["Access"]
+      operationId: "listCarriers"
+      summary: "Получить список перевозчиков"
+      description: "Администратор. Порядок: created_at DESC, затем id DESC. Если страниц больше нет, next_cursor отсутствует."
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CarrierPage"
+              example:
+                items:
+                  -
+                    id: "10000000-0000-4000-8000-000000000001"
+                    name: "Омск Транс"
+                    moderation_status: "pending"
+                next_cursor: "example-next-cursor"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/email-confirmations":
+    post:
+      tags: ["Access"]
+      operationId: "confirmEmail"
+      summary: "Подтвердить адрес почты"
+      description: "Публичная операция."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/OneTimeToken"
+            example:
+              token: "sample-opaque-token"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Account"
+              example:
+                id: "20000000-0000-4000-8000-000000000001"
+                email: "demo@example.invalid"
+                role: "customer"
+                status: "active"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/password-reset-requests":
+    post:
+      tags: ["Access"]
+      operationId: "requestPasswordReset"
+      summary: "Запросить восстановление доступа"
+      description: "Публичная операция. Ответ без тела одинаков для существующего и неизвестного адресов."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/EmailAddress"
+            example:
+              email: "demo@example.invalid"
+      responses:
+        "202":
+          description: "Запрос принят в обработку."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/password-resets":
+    post:
+      tags: ["Access"]
+      operationId: "resetPassword"
+      summary: "Задать новый пароль по одноразовому маркеру"
+      description: "Публичная операция. Прежние сессии отзываются. Блокировка аккаунта сохраняется."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/PasswordReset"
+            example:
+              token: "sample-opaque-token"
+              new_password: "demo-password-example"
+      responses:
+        "204":
+          description: "Операция выполнена; тела ответа нет."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/driver-invitation-acceptances":
+    post:
+      tags: ["Access"]
+      operationId: "acceptDriverInvitation"
+      summary: "Принять приглашение водителя"
+      description: "Публичная операция."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/InvitationAcceptance"
+            example:
+              token: "sample-opaque-token"
+              password: "demo-password-example"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Account"
+              example:
+                id: "20000000-0000-4000-8000-000000000001"
+                email: "demo@example.invalid"
+                role: "driver"
+                status: "active"
+                carrier_id: "10000000-0000-4000-8000-000000000001"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/auth/token":
+    post:
+      tags: ["Access"]
+      operationId: "issueToken"
+      summary: "Войти и получить маркер доступа"
+      description: "Публичная операция. Для Android маркер обновления приходит в JSON; для веба — только в cookie. Неверные учётные данные не раскрывают существование аккаунта."
+      security: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Platform"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/Credentials"
+            example:
+              email: "demo@example.invalid"
+              password: "demo-password-example"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Set-Cookie:
+              description: "Только для веб-клиента. При выходе cookie очищается."
+              schema:
+                type: "string"
+                example: "freight_refresh=example; Path=/v1/auth; Secure; HttpOnly; SameSite=Lax"
+              example: "freight_refresh=example; Path=/v1/auth; Secure; HttpOnly; SameSite=Lax"
+            X-CSRF-Token:
+              description: "Для веб-клиента после входа и обновления."
+              schema:
+                type: "string"
+                example: "example-csrf-token"
+              example: "example-csrf-token"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TokenPair"
+              examples:
+                android:
+                  summary: "Маркер обновления в JSON"
+                  value:
+                    access_token: "example-access-token"
+                    token_type: "Bearer"
+                    expires_in: 900
+                    session_scope: "full"
+                    refresh_token: "example-refresh-token"
+                web:
+                  summary: "Маркер обновления только в cookie"
+                  value:
+                    access_token: "example-access-token"
+                    token_type: "Bearer"
+                    expires_in: 900
+                    session_scope: "full"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "429":
+          "$ref": "#/components/responses/Problem429"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/auth/refresh":
+    post:
+      tags: ["Access"]
+      operationId: "refreshSession"
+      summary: "Обновить маркер доступа и ротировать маркер обновления"
+      description: "Публичная операция. Для Android тело обязательно. Для веба тело не передаётся, используются refresh-cookie и X-CSRF-Token. Прежний маркер обновления заменяется."
+      security: []
+      parameters:
+        -
+          "$ref": "#/components/parameters/Platform"
+        -
+          "$ref": "#/components/parameters/Csrf"
+      requestBody:
+        required: false
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RefreshToken"
+            example:
+              refresh_token: "sample-opaque-token"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Set-Cookie:
+              description: "Только для веб-клиента. При выходе cookie очищается."
+              schema:
+                type: "string"
+                example: "freight_refresh=example; Path=/v1/auth; Secure; HttpOnly; SameSite=Lax"
+              example: "freight_refresh=example; Path=/v1/auth; Secure; HttpOnly; SameSite=Lax"
+            X-CSRF-Token:
+              description: "Для веб-клиента после входа и обновления."
+              schema:
+                type: "string"
+                example: "example-csrf-token"
+              example: "example-csrf-token"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TokenPair"
+              examples:
+                android:
+                  summary: "Маркер обновления в JSON"
+                  value:
+                    access_token: "example-access-token"
+                    token_type: "Bearer"
+                    expires_in: 900
+                    session_scope: "full"
+                    refresh_token: "example-refresh-token"
+                web:
+                  summary: "Маркер обновления только в cookie"
+                  value:
+                    access_token: "example-access-token"
+                    token_type: "Bearer"
+                    expires_in: 900
+                    session_scope: "full"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/auth/session":
+    delete:
+      tags: ["Access"]
+      operationId: "revokeSession"
+      summary: "Завершить текущую сессию"
+      description: "Аутентифицированный участник, только собственные данные. Семейство маркеров отзывается. Для веб-клиента сервер очищает cookie."
+      parameters:
+        -
+          "$ref": "#/components/parameters/Platform"
+        -
+          "$ref": "#/components/parameters/Csrf"
+      responses:
+        "204":
+          description: "Операция выполнена; тела ответа нет."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Set-Cookie:
+              description: "Только для веб-клиента: удалить refresh-cookie."
+              schema:
+                type: "string"
+                example: "freight_refresh=; Path=/v1/auth; Secure; HttpOnly; SameSite=Lax; Max-Age=0"
+              example: "freight_refresh=; Path=/v1/auth; Secure; HttpOnly; SameSite=Lax; Max-Age=0"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/accounts/me":
+    get:
+      tags: ["Access"]
+      operationId: "getCurrentAccount"
+      summary: "Получить свой аккаунт"
+      description: "Аутентифицированный участник, только собственные данные. Пример запроса: GET /v1/accounts/me."
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Account"
+              example:
+                id: "20000000-0000-4000-8000-000000000001"
+                email: "demo@example.invalid"
+                role: "customer"
+                status: "active"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/carriers/{id}/moderations":
+    post:
+      tags: ["Access"]
+      operationId: "moderateCarrier"
+      summary: "Записать решение о модерации перевозчика"
+      description: "Администратор."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "10000000-0000-4000-8000-000000000001"
+          example: "10000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ModerationCommand"
+            example:
+              decision: "approve"
+              reason: "Документы подтверждены"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/carriers/10000000-0000-4000-8000-000000000001/moderations/81000001-0000-4000-8000-000000000001"
+              example: "/v1/carriers/10000000-0000-4000-8000-000000000001/moderations/81000001-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CarrierModeration"
+              example:
+                id: "81000001-0000-4000-8000-000000000001"
+                carrier_id: "10000000-0000-4000-8000-000000000001"
+                decision: "approve"
+                reason: "Документы подтверждены"
+                created_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/accounts/{id}/restrictions":
+    post:
+      tags: ["Access"]
+      operationId: "restrictAccount"
+      summary: "Записать решение об ограничении аккаунта"
+      description: "Администратор."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "20000000-0000-4000-8000-000000000001"
+          example: "20000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RestrictionCommand"
+            example:
+              action: "block"
+              reason: "Результат проверки"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/accounts/20000000-0000-4000-8000-000000000001/restrictions/81000002-0000-4000-8000-000000000001"
+              example: "/v1/accounts/20000000-0000-4000-8000-000000000001/restrictions/81000002-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AccountRestriction"
+              example:
+                id: "81000002-0000-4000-8000-000000000001"
+                account_id: "20000000-0000-4000-8000-000000000001"
+                action: "block"
+                reason: "Результат проверки"
+                created_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/driver-invitations":
+    post:
+      tags: ["Access"]
+      operationId: "inviteDriver"
+      summary: "Создать приглашение водителя"
+      description: "Перевозчик, только заказы или ресурсы своей компании."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/DriverInvitation"
+            example:
+              email: "demo@example.invalid"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/driver-invitations/25000000-0000-4000-8000-000000000001"
+              example: "/v1/driver-invitations/25000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DriverInvitationView"
+              example:
+                id: "25000000-0000-4000-8000-000000000001"
+                email: "demo@example.invalid"
+                status: "pending"
+                expires_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/drivers":
+    get:
+      tags: ["Catalog"]
+      operationId: "listDrivers"
+      summary: "Получить водителей компании"
+      description: "Перевозчик, только заказы или ресурсы своей компании. Порядок: created_at DESC, затем id DESC. Если страниц больше нет, next_cursor отсутствует."
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DriverPage"
+              example:
+                items:
+                  -
+                    id: "30000000-0000-4000-8000-000000000001"
+                    account_id: "20000000-0000-4000-8000-000000000001"
+                    carrier_id: "10000000-0000-4000-8000-000000000001"
+                    status: "active"
+                next_cursor: "example-next-cursor"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/vehicles":
+    get:
+      tags: ["Catalog"]
+      operationId: "listVehicles"
+      summary: "Получить автомобили компании"
+      description: "Перевозчик, только заказы или ресурсы своей компании. Порядок: created_at DESC, затем id DESC. Если страниц больше нет, next_cursor отсутствует."
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/VehiclePage"
+              example:
+                items:
+                  -
+                    id: "40000000-0000-4000-8000-000000000001"
+                    plate: "DEMO-1"
+                    capacity_kg: 2000
+                    length_m: 4
+                    width_m: 2
+                    height_m: 2
+                    available: true
+                next_cursor: "example-next-cursor"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+    post:
+      tags: ["Catalog"]
+      operationId: "createVehicle"
+      summary: "Добавить автомобиль"
+      description: "Перевозчик, только заказы или ресурсы своей компании."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/VehicleInput"
+            example:
+              plate: "DEMO-1"
+              capacity_kg: 2000
+              length_m: 4
+              width_m: 2
+              height_m: 2
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/vehicles/40000000-0000-4000-8000-000000000001"
+              example: "/v1/vehicles/40000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Vehicle"
+              example:
+                id: "40000000-0000-4000-8000-000000000001"
+                plate: "DEMO-1"
+                capacity_kg: 2000
+                length_m: 4
+                width_m: 2
+                height_m: 2
+                available: true
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/vehicles/{id}":
+    patch:
+      tags: ["Catalog"]
+      operationId: "updateVehicle"
+      summary: "Изменить автомобиль"
+      description: "Перевозчик, только заказы или ресурсы своей компании."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "40000000-0000-4000-8000-000000000001"
+          example: "40000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/VehicleUpdate"
+            example:
+              available: false
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Vehicle"
+              example:
+                id: "40000000-0000-4000-8000-000000000001"
+                plate: "DEMO-1"
+                capacity_kg: 2000
+                length_m: 4
+                width_m: 2
+                height_m: 2
+                available: false
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/tariffs":
+    get:
+      tags: ["Catalog"]
+      operationId: "listTariffs"
+      summary: "Получить тарифы компании"
+      description: "Перевозчик, только заказы или ресурсы своей компании. Порядок: created_at DESC, затем id DESC. Если страниц больше нет, next_cursor отсутствует."
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TariffPage"
+              example:
+                items:
+                  -
+                    id: "45000000-0000-4000-8000-000000000001"
+                    rate_minor_per_km: 4000
+                    minimum_minor: 150000
+                    cargo_factors:
+                      -
+                        cargo_type: "general"
+                        factor: 1
+                    mass_tiers:
+                      -
+                        up_to_kg: 500
+                        factor: 1
+                    active: true
+                next_cursor: "example-next-cursor"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+    post:
+      tags: ["Catalog"]
+      operationId: "createTariff"
+      summary: "Добавить тариф"
+      description: "Перевозчик, только заказы или ресурсы своей компании."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/TariffInput"
+            example:
+              rate_minor_per_km: 4000
+              minimum_minor: 150000
+              cargo_factors:
+                -
+                  cargo_type: "general"
+                  factor: 1
+              mass_tiers:
+                -
+                  up_to_kg: 500
+                  factor: 1
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/tariffs/45000000-0000-4000-8000-000000000001"
+              example: "/v1/tariffs/45000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Tariff"
+              example:
+                id: "45000000-0000-4000-8000-000000000001"
+                rate_minor_per_km: 4000
+                minimum_minor: 150000
+                cargo_factors:
+                  -
+                    cargo_type: "general"
+                    factor: 1
+                mass_tiers:
+                  -
+                    up_to_kg: 500
+                    factor: 1
+                active: true
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/tariffs/{id}":
+    patch:
+      tags: ["Catalog"]
+      operationId: "updateTariff"
+      summary: "Изменить тариф"
+      description: "Перевозчик, только заказы или ресурсы своей компании."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "45000000-0000-4000-8000-000000000001"
+          example: "45000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/TariffUpdate"
+            example:
+              rate_minor_per_km: 4100
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Tariff"
+              example:
+                id: "45000000-0000-4000-8000-000000000001"
+                rate_minor_per_km: 4100
+                minimum_minor: 150000
+                cargo_factors:
+                  -
+                    cargo_type: "general"
+                    factor: 1
+                mass_tiers:
+                  -
+                    up_to_kg: 500
+                    factor: 1
+                active: true
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/offer-searches":
+    post:
+      tags: ["Orders"]
+      operationId: "searchOffers"
+      summary: "Найти предложения перевозчиков"
+      description: "Заказчик, только собственные заказы. Не создаёт заказ. Возвращает предложения с идентификатором и сроком действия."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/OfferSearch"
+            example:
+              pickup_address: "Омск, склад А"
+              delivery_address: "Омск, склад Б"
+              pickup_at: "2030-01-02T03:00:00Z"
+              cargo:
+                kind: "general"
+                description: "Коробки"
+                mass_kg: 500
+                length_m: 1
+                width_m: 1
+                height_m: 1
+              urgency: "standard"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/OfferResults"
+              example:
+                items:
+                  -
+                    id: "55000000-0000-4000-8000-000000000001"
+                    carrier_id: "10000000-0000-4000-8000-000000000001"
+                    distance_km: 15
+                    price_minor: 150000
+                    currency: "RUB"
+                    expires_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+        "503":
+          "$ref": "#/components/responses/Problem503"
+  "/v1/orders":
+    post:
+      tags: ["Orders"]
+      operationId: "createOrder"
+      summary: "Оформить заказ по предложению"
+      description: "Заказчик, только собственные заказы. Сервер перепроверяет цену и сохраняет её снимок."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/OrderInput"
+            example:
+              pickup_address: "Омск, склад А"
+              delivery_address: "Омск, склад Б"
+              pickup_at: "2030-01-02T03:00:00Z"
+              cargo:
+                kind: "general"
+                description: "Коробки"
+                mass_kg: 500
+                length_m: 1
+                width_m: 1
+                height_m: 1
+              urgency: "standard"
+              offer_id: "55000000-0000-4000-8000-000000000001"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/orders/60000000-0000-4000-8000-000000000001"
+              example: "/v1/orders/60000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Order"
+              example:
+                id: "60000000-0000-4000-8000-000000000001"
+                customer_id: "20000000-0000-4000-8000-000000000001"
+                carrier_id: "10000000-0000-4000-8000-000000000001"
+                pickup_address: "Омск, склад А"
+                delivery_address: "Омск, склад Б"
+                pickup_at: "2030-01-02T03:00:00Z"
+                cargo:
+                  kind: "general"
+                  description: "Коробки"
+                  mass_kg: 500
+                  length_m: 1
+                  width_m: 1
+                  height_m: 1
+                urgency: "standard"
+                status: "pending"
+                price_minor: 150000
+                currency: "RUB"
+                response_deadline: "2030-01-02T03:00:00Z"
+                assignment_version: 0
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+        "503":
+          "$ref": "#/components/responses/Problem503"
+    get:
+      tags: ["Orders"]
+      operationId: "listOrders"
+      summary: "Получить доступные заказы"
+      description: "Заказчик видит собственные заказы; перевозчик — заказы своей компании. В ограниченной сессии возвращаются только действующие заказы. Порядок: created_at DESC, затем id DESC. Если страниц больше нет, next_cursor отсутствует."
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/OrderPage"
+              example:
+                items:
+                  -
+                    id: "60000000-0000-4000-8000-000000000001"
+                    customer_id: "20000000-0000-4000-8000-000000000001"
+                    carrier_id: "10000000-0000-4000-8000-000000000001"
+                    pickup_address: "Омск, склад А"
+                    delivery_address: "Омск, склад Б"
+                    pickup_at: "2030-01-02T03:00:00Z"
+                    cargo:
+                      kind: "general"
+                      description: "Коробки"
+                      mass_kg: 500
+                      length_m: 1
+                      width_m: 1
+                      height_m: 1
+                    urgency: "standard"
+                    status: "accepted"
+                    price_minor: 150000
+                    currency: "RUB"
+                    response_deadline: "2030-01-02T03:00:00Z"
+                    assignment_version: 0
+                next_cursor: "example-next-cursor"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/orders/{id}":
+    get:
+      tags: ["Orders"]
+      operationId: "getOrder"
+      summary: "Получить заказ и версию назначения"
+      description: "Заказчик видит собственные заказы; перевозчик — заказы своей компании. В ограниченной сессии доступен только действующий заказ."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "60000000-0000-4000-8000-000000000001"
+          example: "60000000-0000-4000-8000-000000000001"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Order"
+              example:
+                id: "60000000-0000-4000-8000-000000000001"
+                customer_id: "20000000-0000-4000-8000-000000000001"
+                carrier_id: "10000000-0000-4000-8000-000000000001"
+                pickup_address: "Омск, склад А"
+                delivery_address: "Омск, склад Б"
+                pickup_at: "2030-01-02T03:00:00Z"
+                cargo:
+                  kind: "general"
+                  description: "Коробки"
+                  mass_kg: 500
+                  length_m: 1
+                  width_m: 1
+                  height_m: 1
+                urgency: "standard"
+                status: "accepted"
+                price_minor: 150000
+                currency: "RUB"
+                response_deadline: "2030-01-02T03:00:00Z"
+                assignment_version: 0
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/orders/{id}/decisions":
+    post:
+      tags: ["Orders"]
+      operationId: "decideOrder"
+      summary: "Принять или отклонить заказ"
+      description: "Перевозчик, только заказы или ресурсы своей компании."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "60000000-0000-4000-8000-000000000001"
+          example: "60000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/OrderDecision"
+            example:
+              decision: "accept"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/orders/60000000-0000-4000-8000-000000000001/decisions/81000003-0000-4000-8000-000000000001"
+              example: "/v1/orders/60000000-0000-4000-8000-000000000001/decisions/81000003-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/OrderDecisionRecord"
+              example:
+                id: "81000003-0000-4000-8000-000000000001"
+                order_id: "60000000-0000-4000-8000-000000000001"
+                decision: "accept"
+                created_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/orders/{id}/cancellations":
+    post:
+      tags: ["Orders"]
+      operationId: "requestCancellation"
+      summary: "Запросить отмену заказа"
+      description: "Заказчик, только собственные заказы."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "60000000-0000-4000-8000-000000000001"
+          example: "60000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/Reason"
+            example:
+              reason: "Изменились условия перевозки"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/orders/60000000-0000-4000-8000-000000000001/cancellations/60000000-0000-4000-8000-000000000001"
+              example: "/v1/orders/60000000-0000-4000-8000-000000000001/cancellations/60000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Cancellation"
+              example:
+                id: "60000000-0000-4000-8000-000000000001"
+                order_id: "60000000-0000-4000-8000-000000000001"
+                status: "pending"
+                reason: "Изменились условия перевозки"
+                created_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/cancellations/{id}/decisions":
+    post:
+      tags: ["Orders"]
+      operationId: "decideCancellation"
+      summary: "Решить запрос отмены"
+      description: "Перевозчик, только заказы или ресурсы своей компании."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "60000000-0000-4000-8000-000000000001"
+          example: "60000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CancellationDecision"
+            example:
+              decision: "approve"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/cancellations/60000000-0000-4000-8000-000000000001/decisions/81000004-0000-4000-8000-000000000001"
+              example: "/v1/cancellations/60000000-0000-4000-8000-000000000001/decisions/81000004-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/CancellationDecisionRecord"
+              example:
+                id: "81000004-0000-4000-8000-000000000001"
+                cancellation_id: "60000000-0000-4000-8000-000000000001"
+                decision: "approve"
+                created_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/orders/{id}/assignments":
+    post:
+      tags: ["Execution"]
+      operationId: "assignTrip"
+      summary: "Назначить или заменить пару исполнителей"
+      description: "Перевозчик, только заказы или ресурсы своей компании. Возьмите assignment_version из GET заказа и передайте его в expected_version (0 для первого назначения). План вычисляет сервер. Причина обязательна для поздней замены. Новый ключ создаёт назначение с 201; повтор успешно выполненной команды с тем же ключом и содержимым возвращает прежний результат с 200. Объект другого перевозчика возвращает 404; конфликт ресурсов, версии или повтор ключа с изменённым содержимым — 409 согласно ADR-0005."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "60000000-0000-4000-8000-000000000001"
+          example: "60000000-0000-4000-8000-000000000001"
+        -
+          "$ref": "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AssignTrip"
+            example:
+              driver_id: "30000000-0000-4000-8000-000000000001"
+              vehicle_id: "40000000-0000-4000-8000-000000000001"
+              expected_version: 0
+      responses:
+        "200":
+          description: "Ранее выполненная команда: возвращается тот же результат."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Assignment"
+              example:
+                id: "73000000-0000-4000-8000-000000000001"
+                trip_id: "72000000-0000-4000-8000-000000000001"
+                order_id: "60000000-0000-4000-8000-000000000001"
+                driver_id: "30000000-0000-4000-8000-000000000001"
+                vehicle_id: "40000000-0000-4000-8000-000000000001"
+                starts_at: "2030-01-02T03:00:00Z"
+                ends_at: "2030-01-02T06:30:00Z"
+                version: 1
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/orders/60000000-0000-4000-8000-000000000001/assignments/73000000-0000-4000-8000-000000000001"
+              example: "/v1/orders/60000000-0000-4000-8000-000000000001/assignments/73000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Assignment"
+              example:
+                id: "73000000-0000-4000-8000-000000000001"
+                trip_id: "72000000-0000-4000-8000-000000000001"
+                order_id: "60000000-0000-4000-8000-000000000001"
+                driver_id: "30000000-0000-4000-8000-000000000001"
+                vehicle_id: "40000000-0000-4000-8000-000000000001"
+                starts_at: "2030-01-02T03:00:00Z"
+                ends_at: "2030-01-02T06:30:00Z"
+                version: 1
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          description: "Назначение конфликтует с состоянием заказа, ресурса или ранее обработанной командой."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/problem+json":
+              schema:
+                "$ref": "#/components/schemas/Problem"
+              examples:
+                busy:
+                  summary: "Ресурс занят"
+                  value:
+                    type: "urn:freight:problem:resource-busy"
+                    title: "Ресурс уже занят"
+                    status: 409
+                    request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+                version:
+                  summary: "Версия назначения устарела"
+                  value:
+                    type: "urn:freight:problem:assignment-version-conflict"
+                    title: "Версия назначения устарела"
+                    status: 409
+                    request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+                key:
+                  summary: "Тот же ключ с другим содержимым"
+                  value:
+                    type: "urn:freight:problem:idempotency-key-conflict"
+                    title: "Ключ уже использован для другой команды"
+                    status: 409
+                    request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+        "503":
+          "$ref": "#/components/responses/Problem503"
+    get:
+      tags: ["Execution"]
+      operationId: "listAssignments"
+      summary: "Получить историю назначений заказа"
+      description: "Перевозчик, только заказы или ресурсы своей компании. Порядок: created_at DESC, затем id DESC. Если страниц больше нет, next_cursor отсутствует."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "60000000-0000-4000-8000-000000000001"
+          example: "60000000-0000-4000-8000-000000000001"
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/AssignmentPage"
+              example:
+                items:
+                  -
+                    id: "73000000-0000-4000-8000-000000000001"
+                    trip_id: "72000000-0000-4000-8000-000000000001"
+                    order_id: "60000000-0000-4000-8000-000000000001"
+                    driver_id: "30000000-0000-4000-8000-000000000001"
+                    vehicle_id: "40000000-0000-4000-8000-000000000001"
+                    starts_at: "2030-01-02T03:00:00Z"
+                    ends_at: "2030-01-02T06:30:00Z"
+                    version: 1
+                next_cursor: "example-next-cursor"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/trips":
+    get:
+      tags: ["Execution"]
+      operationId: "listTrips"
+      summary: "Получить рейсы назначенного водителя"
+      description: "Водитель, только назначенные ему рейсы. Порядок: created_at DESC, затем id DESC. Если страниц больше нет, next_cursor отсутствует."
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TripPage"
+              example:
+                items:
+                  -
+                    id: "72000000-0000-4000-8000-000000000001"
+                    order_id: "60000000-0000-4000-8000-000000000001"
+                    driver_id: "30000000-0000-4000-8000-000000000001"
+                    vehicle_id: "40000000-0000-4000-8000-000000000001"
+                    status: "assigned"
+                    starts_at: "2030-01-02T03:00:00Z"
+                    ends_at: "2030-01-02T06:30:00Z"
+                    version: 1
+                    pickup_address: "Омск, склад А"
+                    delivery_address: "Омск, склад Б"
+                next_cursor: "example-next-cursor"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/trips/{id}":
+    get:
+      tags: ["Execution"]
+      operationId: "getTrip"
+      summary: "Получить свой рейс"
+      description: "Водитель, только назначенные ему рейсы."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "72000000-0000-4000-8000-000000000001"
+          example: "72000000-0000-4000-8000-000000000001"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Trip"
+              example:
+                id: "72000000-0000-4000-8000-000000000001"
+                order_id: "60000000-0000-4000-8000-000000000001"
+                driver_id: "30000000-0000-4000-8000-000000000001"
+                vehicle_id: "40000000-0000-4000-8000-000000000001"
+                status: "assigned"
+                starts_at: "2030-01-02T03:00:00Z"
+                ends_at: "2030-01-02T06:30:00Z"
+                version: 1
+                pickup_address: "Омск, склад А"
+                delivery_address: "Омск, склад Б"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/trips/{id}/stages":
+    post:
+      tags: ["Execution"]
+      operationId: "appendTripStage"
+      summary: "Зарегистрировать этап выполнения рейса"
+      description: "Водитель, только назначенные ему рейсы."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "72000000-0000-4000-8000-000000000001"
+          example: "72000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/StageInput"
+            example:
+              stage: "collected"
+              expected_version: 1
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/trips/72000000-0000-4000-8000-000000000001/stages/60000000-0000-4000-8000-000000000001"
+              example: "/v1/trips/72000000-0000-4000-8000-000000000001/stages/60000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TripEvent"
+              example:
+                id: "60000000-0000-4000-8000-000000000001"
+                trip_id: "72000000-0000-4000-8000-000000000001"
+                kind: "stage"
+                occurred_at: "2030-01-02T03:00:00Z"
+                stage: "collected"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+        "503":
+          "$ref": "#/components/responses/Problem503"
+  "/v1/trips/{id}/problems":
+    post:
+      tags: ["Execution"]
+      operationId: "reportTripProblem"
+      summary: "Сообщить о проблеме рейса"
+      description: "Водитель, только назначенные ему рейсы."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "72000000-0000-4000-8000-000000000001"
+          example: "72000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/ProblemReport"
+            example:
+              description: "Въезд на склад закрыт"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/trips/72000000-0000-4000-8000-000000000001/problems/60000000-0000-4000-8000-000000000001"
+              example: "/v1/trips/72000000-0000-4000-8000-000000000001/problems/60000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/TripEvent"
+              example:
+                id: "60000000-0000-4000-8000-000000000001"
+                trip_id: "72000000-0000-4000-8000-000000000001"
+                kind: "problem"
+                occurred_at: "2030-01-02T03:00:00Z"
+                description: "Въезд на склад закрыт"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/orders/{id}/delivery-confirmations":
+    post:
+      tags: ["Delivery"]
+      operationId: "confirmDelivery"
+      summary: "Подтвердить получение груза"
+      description: "Заказчик, только собственные заказы."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "60000000-0000-4000-8000-000000000001"
+          example: "60000000-0000-4000-8000-000000000001"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/orders/60000000-0000-4000-8000-000000000001/delivery-confirmations/60000000-0000-4000-8000-000000000001"
+              example: "/v1/orders/60000000-0000-4000-8000-000000000001/delivery-confirmations/60000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Confirmation"
+              example:
+                id: "60000000-0000-4000-8000-000000000001"
+                order_id: "60000000-0000-4000-8000-000000000001"
+                mode: "manual"
+                confirmed_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/orders/{id}/disputes":
+    post:
+      tags: ["Delivery"]
+      operationId: "openDispute"
+      summary: "Открыть спор по заказу"
+      description: "Заказчик, только собственные заказы. Срок открытия — менее 72 часов после доставки. Допускается в ограниченной сессии при выполнении обычных условий."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "60000000-0000-4000-8000-000000000001"
+          example: "60000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/Reason"
+            example:
+              reason: "Изменились условия перевозки"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/orders/60000000-0000-4000-8000-000000000001/disputes/60000000-0000-4000-8000-000000000001"
+              example: "/v1/orders/60000000-0000-4000-8000-000000000001/disputes/60000000-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Dispute"
+              example:
+                id: "60000000-0000-4000-8000-000000000001"
+                order_id: "60000000-0000-4000-8000-000000000001"
+                reason: "Часть груза повреждена"
+                status: "open"
+                created_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/disputes":
+    get:
+      tags: ["Delivery"]
+      operationId: "listDisputes"
+      summary: "Получить список споров"
+      description: "Администратор. Порядок: created_at DESC, затем id DESC. Если страниц больше нет, next_cursor отсутствует."
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DisputePage"
+              example:
+                items:
+                  -
+                    id: "60000000-0000-4000-8000-000000000001"
+                    order_id: "60000000-0000-4000-8000-000000000001"
+                    reason: "Часть груза повреждена"
+                    status: "open"
+                    created_at: "2030-01-02T03:00:00Z"
+                next_cursor: "example-next-cursor"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/disputes/{id}/resolutions":
+    post:
+      tags: ["Delivery"]
+      operationId: "resolveDispute"
+      summary: "Записать решение по спору"
+      description: "Администратор."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "60000000-0000-4000-8000-000000000001"
+          example: "60000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/Resolution"
+            example:
+              decision: "confirm_delivery"
+              reason: "Материалы проверены"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            Location:
+              description: "Относительный URI созданного ресурса."
+              schema:
+                type: "string"
+                example: "/v1/disputes/60000000-0000-4000-8000-000000000001/resolutions/81000005-0000-4000-8000-000000000001"
+              example: "/v1/disputes/60000000-0000-4000-8000-000000000001/resolutions/81000005-0000-4000-8000-000000000001"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/DisputeResolution"
+              example:
+                id: "81000005-0000-4000-8000-000000000001"
+                dispute_id: "60000000-0000-4000-8000-000000000001"
+                decision: "confirm_delivery"
+                reason: "Материалы проверены"
+                created_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "409":
+          "$ref": "#/components/responses/Problem409"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/notifications":
+    get:
+      tags: ["Notifications"]
+      operationId: "listNotifications"
+      summary: "Получить свои уведомления"
+      description: "Аутентифицированный участник, только собственные данные. Порядок: created_at DESC, затем id DESC. Если страниц больше нет, next_cursor отсутствует."
+      parameters:
+        -
+          "$ref": "#/components/parameters/Limit"
+        -
+          "$ref": "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/NotificationPage"
+              example:
+                items:
+                  -
+                    id: "60000000-0000-4000-8000-000000000001"
+                    kind: "trip_assigned"
+                    body: "Назначен водитель"
+                    created_at: "2030-01-02T03:00:00Z"
+                next_cursor: "example-next-cursor"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+  "/v1/notifications/{id}":
+    patch:
+      tags: ["Notifications"]
+      operationId: "updateNotification"
+      summary: "Отметить своё уведомление прочитанным"
+      description: "Аутентифицированный участник, только собственные данные."
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          description: "UUID ресурса или родительского ресурса, указанного в операции."
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+            example: "60000000-0000-4000-8000-000000000001"
+          example: "60000000-0000-4000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/NotificationUpdate"
+            example:
+              read: true
+      responses:
+        "200":
+          description: "Операция выполнена."
+          headers:
+            X-Request-ID:
+              description: "Идентификатор записи запроса в журнале."
+              schema:
+                type: "string"
+                example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+              example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Notification"
+              example:
+                id: "60000000-0000-4000-8000-000000000001"
+                kind: "trip_assigned"
+                body: "Назначен водитель"
+                created_at: "2030-01-02T03:00:00Z"
+                read_at: "2030-01-02T03:00:00Z"
+        "401":
+          "$ref": "#/components/responses/Problem401"
+        "403":
+          "$ref": "#/components/responses/Problem403"
+        "404":
+          "$ref": "#/components/responses/Problem404"
+        "422":
+          "$ref": "#/components/responses/Problem422"
+        "500":
+          "$ref": "#/components/responses/Problem500"
+components:
+  securitySchemes:
+    AccessToken:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+      description: "JWT доступа на 15 минут; источник идентичности и идентификатора сессии. Сервер проверяет подпись, вид, срок, сессию и актуальные права."
+  parameters:
+    Limit:
+      name: "limit"
+      in: "query"
+      description: "Размер страницы (по умолчанию 20, максимум 100)."
+      required: false
+      schema:
+        type: "integer"
+        minimum: 1
+        maximum: 100
+        default: 20
+        example: 20
+      example: 20
+    Cursor:
+      name: "cursor"
+      in: "query"
+      description: "Курсор из next_cursor предыдущей страницы той же выборки."
+      required: false
+      schema:
+        type: "string"
+        minLength: 1
+        maxLength: 1024
+        example: "example-next-cursor"
+      example: "example-next-cursor"
+    IdempotencyKey:
+      name: "Idempotency-Key"
+      in: "header"
+      description: "Ключ команды в области текущего аккаунта и операции. Сохраните тот же ключ при повторе той же команды."
+      required: true
+      schema:
+        type: "string"
+        minLength: 1
+        maxLength: 128
+        pattern: "^[ -~]+$"
+        example: "assignment-demo-001"
+      example: "assignment-demo-001"
+    Platform:
+      name: "X-Client-Platform"
+      in: "header"
+      description: "Android передаёт refresh в JSON; веб использует HttpOnly cookie."
+      required: true
+      schema:
+        type: "string"
+        enum: ["android","web"]
+        example: "android"
+      example: "android"
+    Csrf:
+      name: "X-CSRF-Token"
+      in: "header"
+      description: "Обязателен для веб-обновления и веб-выхода. Значение из ответа при входе или предыдущем обновлении."
+      required: false
+      schema:
+        type: "string"
+        minLength: 1
+        maxLength: 1024
+        example: "example-csrf-token"
+      example: "example-csrf-token"
+  responses:
+    Problem401:
+      description: "Нет действительной аутентификации"
+      headers:
+        X-Request-ID:
+          description: "Идентификатор записи запроса в журнале."
+          schema:
+            type: "string"
+            example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+        WWW-Authenticate:
+          description: "Схема аутентификации для запроса с access-маркером."
+          schema:
+            type: "string"
+            example: "Bearer"
+          example: "Bearer"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "urn:freight:problem:unauthenticated"
+            title: "Нет действительной аутентификации"
+            status: 401
+            request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+    Problem403:
+      description: "Операция недоступна с текущими правами"
+      headers:
+        X-Request-ID:
+          description: "Идентификатор записи запроса в журнале."
+          schema:
+            type: "string"
+            example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "urn:freight:problem:forbidden"
+            title: "Операция недоступна с текущими правами"
+            status: 403
+            request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+    Problem404:
+      description: "Объект не найден или недоступен источнику запроса"
+      headers:
+        X-Request-ID:
+          description: "Идентификатор записи запроса в журнале."
+          schema:
+            type: "string"
+            example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "urn:freight:problem:not-found"
+            title: "Объект не найден или недоступен источнику запроса"
+            status: 404
+            request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+    Problem409:
+      description: "Конфликт с текущим состоянием"
+      headers:
+        X-Request-ID:
+          description: "Идентификатор записи запроса в журнале."
+          schema:
+            type: "string"
+            example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "urn:freight:problem:conflict"
+            title: "Конфликт с текущим состоянием"
+            status: 409
+            request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+    Problem422:
+      description: "Ошибка валидации входных данных"
+      headers:
+        X-Request-ID:
+          description: "Идентификатор записи запроса в журнале."
+          schema:
+            type: "string"
+            example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "urn:freight:problem:invalid-input"
+            title: "Ошибка валидации входных данных"
+            status: 422
+            request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+            errors:
+              -
+                field: "/expected_version"
+                message: "Ожидается целое число"
+    Problem429:
+      description: "Слишком много попыток"
+      headers:
+        X-Request-ID:
+          description: "Идентификатор записи запроса в журнале."
+          schema:
+            type: "string"
+            example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+        Retry-After:
+          description: "Через сколько секунд можно отправить запрос повторно."
+          schema:
+            type: "integer"
+            minimum: 1
+            example: 60
+          example: 60
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "urn:freight:problem:rate-limit"
+            title: "Слишком много попыток"
+            status: 429
+            request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+    Problem500:
+      description: "Внутренняя ошибка"
+      headers:
+        X-Request-ID:
+          description: "Идентификатор записи запроса в журнале."
+          schema:
+            type: "string"
+            example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "urn:freight:problem:internal-error"
+            title: "Внутренняя ошибка"
+            status: 500
+            request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+    Problem503:
+      description: "Не удалось подтвердить данные или зависимый сервис недоступен"
+      headers:
+        X-Request-ID:
+          description: "Идентификатор записи запроса в журнале."
+          schema:
+            type: "string"
+            example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+          example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+      content:
+        "application/problem+json":
+          schema:
+            "$ref": "#/components/schemas/Problem"
+          example:
+            type: "urn:freight:problem:unavailable"
+            title: "Не удалось подтвердить данные или зависимый сервис недоступен"
+            status: 503
+            request_id: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+  schemas:
+    Credentials:
+      type: "object"
+      additionalProperties: false
+      required: ["email","password"]
+      properties:
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+          example: "demo@example.invalid"
+        password:
+          type: "string"
+          format: "password"
+          minLength: 12
+          maxLength: 128
+          writeOnly: true
+          example: "demo-password-example"
+    Account:
+      type: "object"
+      additionalProperties: false
+      required: ["id","email","role","status"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "20000000-0000-4000-8000-000000000001"
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+          example: "demo@example.invalid"
+        role:
+          type: "string"
+          enum: ["customer","carrier","driver","admin"]
+          example: "customer"
+        status:
+          type: "string"
+          enum: ["active","pending","blocked"]
+          example: "active"
+        carrier_id:
+          type: "string"
+          format: "uuid"
+          example: "10000000-0000-4000-8000-000000000001"
+    Registration:
+      type: "object"
+      additionalProperties: false
+      required: ["id","status"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "20000000-0000-4000-8000-000000000001"
+        status:
+          type: "string"
+          enum: ["pending"]
+          example: "pending"
+    CarrierRegistration:
+      type: "object"
+      additionalProperties: false
+      required: ["email","password","name"]
+      properties:
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+          example: "demo@example.invalid"
+        password:
+          type: "string"
+          format: "password"
+          minLength: 12
+          maxLength: 128
+          writeOnly: true
+          example: "demo-password-example"
+        name:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Омск Транс"
+    Carrier:
+      type: "object"
+      additionalProperties: false
+      required: ["id","name","moderation_status"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "10000000-0000-4000-8000-000000000001"
+        name:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Омск Транс"
+        moderation_status:
+          type: "string"
+          enum: ["pending","approved","rejected"]
+          example: "pending"
+    OneTimeToken:
+      type: "object"
+      additionalProperties: false
+      required: ["token"]
+      properties:
+        token:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+          example: "sample-opaque-token"
+    EmailAddress:
+      type: "object"
+      additionalProperties: false
+      required: ["email"]
+      properties:
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+          example: "demo@example.invalid"
+    PasswordReset:
+      type: "object"
+      additionalProperties: false
+      required: ["token","new_password"]
+      properties:
+        token:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+          example: "sample-opaque-token"
+        new_password:
+          type: "string"
+          format: "password"
+          minLength: 12
+          maxLength: 128
+          writeOnly: true
+          example: "demo-password-example"
+    RefreshToken:
+      type: "object"
+      additionalProperties: false
+      required: ["refresh_token"]
+      properties:
+        refresh_token:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+          example: "sample-opaque-token"
+    TokenPair:
+      type: "object"
+      additionalProperties: false
+      required: ["access_token","token_type","expires_in","session_scope"]
+      properties:
+        access_token:
+          type: "string"
+          example: "example-access-token"
+        token_type:
+          type: "string"
+          enum: ["Bearer"]
+          example: "Bearer"
+        expires_in:
+          type: "integer"
+          const: 900
+          example: 900
+        session_scope:
+          type: "string"
+          enum: ["full","restricted"]
+          example: "full"
+        refresh_token:
+          type: "string"
+          example: "example-refresh-token"
+    ModerationCommand:
+      type: "object"
+      additionalProperties: false
+      required: ["decision","reason"]
+      properties:
+        decision:
+          type: "string"
+          enum: ["approve","reject"]
+          example: "approve"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Документы подтверждены"
+    RestrictionCommand:
+      type: "object"
+      additionalProperties: false
+      required: ["action","reason"]
+      properties:
+        action:
+          type: "string"
+          enum: ["block","unblock"]
+          example: "block"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Результат проверки"
+    DriverInvitation:
+      type: "object"
+      additionalProperties: false
+      required: ["email"]
+      properties:
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+          example: "demo@example.invalid"
+    DriverInvitationView:
+      type: "object"
+      additionalProperties: false
+      required: ["id","email","status","expires_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "25000000-0000-4000-8000-000000000001"
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+          example: "demo@example.invalid"
+        status:
+          type: "string"
+          enum: ["pending","accepted","expired"]
+          example: "pending"
+        expires_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    InvitationAcceptance:
+      type: "object"
+      additionalProperties: false
+      required: ["token","password"]
+      properties:
+        token:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+          example: "sample-opaque-token"
+        password:
+          type: "string"
+          format: "password"
+          minLength: 12
+          maxLength: 128
+          writeOnly: true
+          example: "demo-password-example"
+    Driver:
+      type: "object"
+      additionalProperties: false
+      required: ["id","account_id","carrier_id","status"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "30000000-0000-4000-8000-000000000001"
+        account_id:
+          type: "string"
+          format: "uuid"
+          example: "20000000-0000-4000-8000-000000000001"
+        carrier_id:
+          type: "string"
+          format: "uuid"
+          example: "10000000-0000-4000-8000-000000000001"
+        status:
+          type: "string"
+          enum: ["active","blocked","pending"]
+          example: "active"
+    VehicleInput:
+      type: "object"
+      additionalProperties: false
+      required: ["plate","capacity_kg","length_m","width_m","height_m"]
+      properties:
+        plate:
+          type: "string"
+          minLength: 1
+          maxLength: 20
+          example: "DEMO-1"
+        capacity_kg:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 2000
+        length_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 4
+        width_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 2
+        height_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 2
+        available:
+          type: "boolean"
+          example: true
+    VehicleUpdate:
+      type: "object"
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        plate:
+          type: "string"
+          minLength: 1
+          maxLength: 20
+          example: "DEMO-1"
+        capacity_kg:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 2000
+        length_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 4
+        width_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 2
+        height_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 2
+        available:
+          type: "boolean"
+          example: true
+    Vehicle:
+      type: "object"
+      additionalProperties: false
+      required: ["id","plate","capacity_kg","length_m","width_m","height_m","available"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "40000000-0000-4000-8000-000000000001"
+        plate:
+          type: "string"
+          minLength: 1
+          maxLength: 20
+          example: "DEMO-1"
+        capacity_kg:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 2000
+        length_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 4
+        width_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 2
+        height_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 2
+        available:
+          type: "boolean"
+          example: true
+    CargoFactor:
+      type: "object"
+      additionalProperties: false
+      required: ["cargo_type","factor"]
+      properties:
+        cargo_type:
+          type: "string"
+          enum: ["general","furniture","equipment","building","fragile","food"]
+          example: "general"
+        factor:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 1
+    MassTier:
+      type: "object"
+      additionalProperties: false
+      required: ["up_to_kg","factor"]
+      properties:
+        up_to_kg:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 500
+        factor:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 1
+    TariffInput:
+      type: "object"
+      additionalProperties: false
+      required: ["rate_minor_per_km","minimum_minor","cargo_factors","mass_tiers"]
+      properties:
+        rate_minor_per_km:
+          type: "integer"
+          minimum: 1
+          example: 4000
+        minimum_minor:
+          type: "integer"
+          minimum: 0
+          example: 150000
+        cargo_factors:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/CargoFactor"
+          minItems: 1
+        mass_tiers:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/MassTier"
+          minItems: 1
+        active:
+          type: "boolean"
+          example: true
+    TariffUpdate:
+      type: "object"
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        rate_minor_per_km:
+          type: "integer"
+          minimum: 1
+          example: 4000
+        minimum_minor:
+          type: "integer"
+          minimum: 0
+          example: 150000
+        cargo_factors:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/CargoFactor"
+          minItems: 1
+        mass_tiers:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/MassTier"
+          minItems: 1
+        active:
+          type: "boolean"
+          example: true
+    Tariff:
+      type: "object"
+      additionalProperties: false
+      required: ["id","rate_minor_per_km","minimum_minor","cargo_factors","mass_tiers","active"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "45000000-0000-4000-8000-000000000001"
+        rate_minor_per_km:
+          type: "integer"
+          minimum: 1
+          example: 4000
+        minimum_minor:
+          type: "integer"
+          minimum: 0
+          example: 150000
+        cargo_factors:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/CargoFactor"
+          minItems: 1
+        mass_tiers:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/MassTier"
+          minItems: 1
+        active:
+          type: "boolean"
+          example: true
+    Cargo:
+      type: "object"
+      additionalProperties: false
+      required: ["kind","description","mass_kg","length_m","width_m","height_m"]
+      properties:
+        kind:
+          type: "string"
+          enum: ["general","furniture","equipment","building","fragile","food"]
+          example: "general"
+        description:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Коробки"
+        mass_kg:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 500
+        length_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 1
+        width_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 1
+        height_m:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 1
+    OfferSearch:
+      type: "object"
+      additionalProperties: false
+      required: ["pickup_address","delivery_address","pickup_at","cargo","urgency"]
+      properties:
+        pickup_address:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Омск, склад А"
+        delivery_address:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Омск, склад Б"
+        pickup_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+        cargo:
+          "$ref": "#/components/schemas/Cargo"
+        urgency:
+          type: "string"
+          enum: ["standard","urgent"]
+          example: "standard"
+    Offer:
+      type: "object"
+      additionalProperties: false
+      required: ["id","carrier_id","distance_km","price_minor","currency","expires_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "55000000-0000-4000-8000-000000000001"
+        carrier_id:
+          type: "string"
+          format: "uuid"
+          example: "10000000-0000-4000-8000-000000000001"
+        distance_km:
+          type: "number"
+          exclusiveMinimum: 0
+          example: 15
+        price_minor:
+          type: "integer"
+          minimum: 0
+          example: 150000
+        currency:
+          type: "string"
+          enum: ["RUB"]
+          example: "RUB"
+        expires_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    OfferResults:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Offer"
+    OrderInput:
+      type: "object"
+      additionalProperties: false
+      required: ["pickup_address","delivery_address","pickup_at","cargo","urgency","offer_id"]
+      properties:
+        pickup_address:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Омск, склад А"
+        delivery_address:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Омск, склад Б"
+        pickup_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+        cargo:
+          "$ref": "#/components/schemas/Cargo"
+        urgency:
+          type: "string"
+          enum: ["standard","urgent"]
+          example: "standard"
+        offer_id:
+          type: "string"
+          format: "uuid"
+          example: "55000000-0000-4000-8000-000000000001"
+        previous_order_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+    Order:
+      type: "object"
+      additionalProperties: false
+      required: ["id","customer_id","carrier_id","pickup_address","delivery_address","pickup_at","cargo","urgency","status","price_minor","currency","response_deadline","assignment_version"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        customer_id:
+          type: "string"
+          format: "uuid"
+          example: "20000000-0000-4000-8000-000000000001"
+        carrier_id:
+          type: "string"
+          format: "uuid"
+          example: "10000000-0000-4000-8000-000000000001"
+        pickup_address:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Омск, склад А"
+        delivery_address:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Омск, склад Б"
+        pickup_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+        cargo:
+          "$ref": "#/components/schemas/Cargo"
+        urgency:
+          type: "string"
+          enum: ["standard","urgent"]
+          example: "standard"
+        status:
+          type: "string"
+          enum: ["accepted","pending","rejected","expired","cancelled","completed"]
+          example: "accepted"
+        price_minor:
+          type: "integer"
+          minimum: 0
+          example: 150000
+        currency:
+          type: "string"
+          enum: ["RUB"]
+          example: "RUB"
+        response_deadline:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+        assignment_version:
+          type: "integer"
+          minimum: 0
+          example: 0
+        previous_order_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+    OrderDecision:
+      type: "object"
+      additionalProperties: false
+      required: ["decision"]
+      properties:
+        decision:
+          type: "string"
+          enum: ["accept","reject"]
+          example: "accept"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Нет доступного ресурса"
+    Reason:
+      type: "object"
+      additionalProperties: false
+      required: ["reason"]
+      properties:
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Изменились условия перевозки"
+    Cancellation:
+      type: "object"
+      additionalProperties: false
+      required: ["id","order_id","status","reason","created_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        order_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        status:
+          type: "string"
+          enum: ["pending","accepted","rejected"]
+          example: "pending"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Изменились условия перевозки"
+        created_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    CancellationDecision:
+      type: "object"
+      additionalProperties: false
+      required: ["decision"]
+      properties:
+        decision:
+          type: "string"
+          enum: ["approve","reject"]
+          example: "approve"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Проверили текущий этап"
+    AssignTrip:
+      type: "object"
+      additionalProperties: false
+      required: ["driver_id","vehicle_id","expected_version"]
+      properties:
+        driver_id:
+          type: "string"
+          format: "uuid"
+          example: "30000000-0000-4000-8000-000000000001"
+        vehicle_id:
+          type: "string"
+          format: "uuid"
+          example: "40000000-0000-4000-8000-000000000001"
+        expected_version:
+          type: "integer"
+          minimum: 0
+          example: 0
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Ресурс заменён по согласованию"
+    Assignment:
+      type: "object"
+      additionalProperties: false
+      required: ["id","trip_id","order_id","driver_id","vehicle_id","starts_at","ends_at","version"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "73000000-0000-4000-8000-000000000001"
+        trip_id:
+          type: "string"
+          format: "uuid"
+          example: "72000000-0000-4000-8000-000000000001"
+        order_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        driver_id:
+          type: "string"
+          format: "uuid"
+          example: "30000000-0000-4000-8000-000000000001"
+        vehicle_id:
+          type: "string"
+          format: "uuid"
+          example: "40000000-0000-4000-8000-000000000001"
+        starts_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+        ends_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T06:30:00Z"
+        version:
+          type: "integer"
+          minimum: 1
+          example: 1
+        released_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    Trip:
+      type: "object"
+      additionalProperties: false
+      required: ["id","order_id","driver_id","vehicle_id","status","starts_at","ends_at","version","pickup_address","delivery_address"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "72000000-0000-4000-8000-000000000001"
+        order_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        driver_id:
+          type: "string"
+          format: "uuid"
+          example: "30000000-0000-4000-8000-000000000001"
+        vehicle_id:
+          type: "string"
+          format: "uuid"
+          example: "40000000-0000-4000-8000-000000000001"
+        status:
+          type: "string"
+          enum: ["assigned","loading","in_transit","arrived","delivered","cancelled","expired"]
+          example: "assigned"
+        starts_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+        ends_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T06:30:00Z"
+        version:
+          type: "integer"
+          minimum: 1
+          example: 1
+        pickup_address:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Омск, склад А"
+        delivery_address:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Омск, склад Б"
+    StageInput:
+      type: "object"
+      additionalProperties: false
+      required: ["stage","expected_version"]
+      properties:
+        stage:
+          type: "string"
+          enum: ["collected","in_transit","arrived","delivered"]
+          example: "collected"
+        expected_version:
+          type: "integer"
+          minimum: 1
+          example: 1
+    TripEvent:
+      type: "object"
+      additionalProperties: false
+      required: ["id","trip_id","kind","occurred_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        trip_id:
+          type: "string"
+          format: "uuid"
+          example: "72000000-0000-4000-8000-000000000001"
+        kind:
+          type: "string"
+          enum: ["stage","problem"]
+          example: "stage"
+        stage:
+          type: "string"
+          enum: ["collected","in_transit","arrived","delivered"]
+          example: "collected"
+        description:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Въезд на склад закрыт"
+        occurred_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    ProblemReport:
+      type: "object"
+      additionalProperties: false
+      required: ["description"]
+      properties:
+        description:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Въезд на склад закрыт"
+    Confirmation:
+      type: "object"
+      additionalProperties: false
+      required: ["id","order_id","mode","confirmed_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        order_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        mode:
+          type: "string"
+          enum: ["manual","automatic"]
+          example: "manual"
+        confirmed_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    Dispute:
+      type: "object"
+      additionalProperties: false
+      required: ["id","order_id","reason","status","created_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        order_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Часть груза повреждена"
+        status:
+          type: "string"
+          enum: ["open","resolved","cancelled"]
+          example: "open"
+        created_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    Resolution:
+      type: "object"
+      additionalProperties: false
+      required: ["decision","reason"]
+      properties:
+        decision:
+          type: "string"
+          enum: ["confirm_delivery","dismiss","cancel_order"]
+          example: "confirm_delivery"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Материалы проверены"
+    Notification:
+      type: "object"
+      additionalProperties: false
+      required: ["id","kind","body","created_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        order_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        kind:
+          type: "string"
+          example: "trip_assigned"
+        body:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Назначен водитель"
+        created_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+        read_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    NotificationUpdate:
+      type: "object"
+      additionalProperties: false
+      required: ["read"]
+      properties:
+        read:
+          type: "boolean"
+          example: true
+    FieldError:
+      type: "object"
+      additionalProperties: false
+      required: ["field","message"]
+      properties:
+        field:
+          type: "string"
+          example: "/expected_version"
+        message:
+          type: "string"
+          example: "Ожидается целое число"
+    Problem:
+      type: "object"
+      additionalProperties: false
+      required: ["type","title","status","request_id"]
+      properties:
+        type:
+          type: "string"
+          format: "uri"
+          example: "urn:freight:problem:invalid-request"
+        title:
+          type: "string"
+          example: "Некорректный запрос"
+        status:
+          type: "integer"
+          minimum: 400
+          example: 422
+        detail:
+          type: "string"
+          example: "Проверьте поля запроса"
+        request_id:
+          type: "string"
+          example: "38e0813c-b398-4f97-8ac4-f63810cc56af"
+        errors:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/FieldError"
+    CarrierPage:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Carrier"
+        next_cursor:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          example: "example-next-cursor"
+    DriverPage:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Driver"
+        next_cursor:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          example: "example-next-cursor"
+    VehiclePage:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Vehicle"
+        next_cursor:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          example: "example-next-cursor"
+    TariffPage:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Tariff"
+        next_cursor:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          example: "example-next-cursor"
+    OrderPage:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Order"
+        next_cursor:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          example: "example-next-cursor"
+    AssignmentPage:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Assignment"
+        next_cursor:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          example: "example-next-cursor"
+    TripPage:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Trip"
+        next_cursor:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          example: "example-next-cursor"
+    DisputePage:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Dispute"
+        next_cursor:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          example: "example-next-cursor"
+    NotificationPage:
+      type: "object"
+      additionalProperties: false
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/Notification"
+        next_cursor:
+          type: "string"
+          minLength: 1
+          maxLength: 1024
+          example: "example-next-cursor"
+    CarrierModeration:
+      type: "object"
+      additionalProperties: false
+      required: ["id","carrier_id","decision","reason","created_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "81000001-0000-4000-8000-000000000001"
+        carrier_id:
+          type: "string"
+          format: "uuid"
+          example: "10000000-0000-4000-8000-000000000001"
+        decision:
+          type: "string"
+          enum: ["approve","reject"]
+          example: "approve"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Документы подтверждены"
+        created_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    AccountRestriction:
+      type: "object"
+      additionalProperties: false
+      required: ["id","account_id","action","reason","created_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "81000002-0000-4000-8000-000000000001"
+        account_id:
+          type: "string"
+          format: "uuid"
+          example: "20000000-0000-4000-8000-000000000001"
+        action:
+          type: "string"
+          enum: ["block","unblock"]
+          example: "block"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Результат проверки"
+        created_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    OrderDecisionRecord:
+      type: "object"
+      additionalProperties: false
+      required: ["id","order_id","decision","created_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "81000003-0000-4000-8000-000000000001"
+        order_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        decision:
+          type: "string"
+          enum: ["accept","reject"]
+          example: "accept"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Нет доступного ресурса"
+        created_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    CancellationDecisionRecord:
+      type: "object"
+      additionalProperties: false
+      required: ["id","cancellation_id","decision","created_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "81000004-0000-4000-8000-000000000001"
+        cancellation_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        decision:
+          type: "string"
+          enum: ["approve","reject"]
+          example: "approve"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Проверили текущий этап"
+        created_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
+    DisputeResolution:
+      type: "object"
+      additionalProperties: false
+      required: ["id","dispute_id","decision","reason","created_at"]
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          example: "81000005-0000-4000-8000-000000000001"
+        dispute_id:
+          type: "string"
+          format: "uuid"
+          example: "60000000-0000-4000-8000-000000000001"
+        decision:
+          type: "string"
+          enum: ["confirm_delivery","dismiss","cancel_order"]
+          example: "confirm_delivery"
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 1000
+          example: "Материалы проверены"
+        created_at:
+          type: "string"
+          format: "date-time"
+          example: "2030-01-02T03:00:00Z"
