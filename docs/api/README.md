@@ -77,7 +77,7 @@ Host: localhost:8080
 Content-Type: application/json
 X-Client-Platform: android
 
-{"email":"demo@example.invalid","password":"demo-password-example"}
+{"email":"demo@example.invalid","password":"example-only!"}
 ```
 
 Для действующей тестовой учётной записи ожидается `200`.

@@ -48,7 +48,7 @@ paths:
               "$ref": "#/components/schemas/Credentials"
             example:
               email: "demo@example.invalid"
-              password: "demo-password-example"
+              password: "example-only!"
       responses:
         "201":
           description: "Ресурс создан."
@@ -93,7 +93,7 @@ paths:
               "$ref": "#/components/schemas/CarrierRegistration"
             example:
               email: "demo@example.invalid"
-              password: "demo-password-example"
+              password: "example-only!"
               name: "Омск Транс"
       responses:
         "201":
@@ -178,7 +178,7 @@ paths:
             schema:
               "$ref": "#/components/schemas/OneTimeToken"
             example:
-              token: "sample-opaque-token"
+              token: "demo-opaque"
       responses:
         "200":
           description: "Операция выполнена."
@@ -247,8 +247,8 @@ paths:
             schema:
               "$ref": "#/components/schemas/PasswordReset"
             example:
-              token: "sample-opaque-token"
-              new_password: "demo-password-example"
+              token: "demo-opaque"
+              new_password: "example-only!"
       responses:
         "204":
           description: "Операция выполнена; тела ответа нет."
@@ -277,8 +277,8 @@ paths:
             schema:
               "$ref": "#/components/schemas/InvitationAcceptance"
             example:
-              token: "sample-opaque-token"
-              password: "demo-password-example"
+              token: "demo-opaque"
+              password: "example-only!"
       responses:
         "200":
           description: "Операция выполнена."
@@ -323,7 +323,7 @@ paths:
               "$ref": "#/components/schemas/Credentials"
             example:
               email: "demo@example.invalid"
-              password: "demo-password-example"
+              password: "example-only!"
       responses:
         "200":
           description: "Операция выполнена."
@@ -354,15 +354,15 @@ paths:
                 android:
                   summary: "Маркер обновления в JSON"
                   value:
-                    access_token: "example-access-token"
+                    access_token: "demo-access"
                     token_type: "Bearer"
                     expires_in: 900
                     session_scope: "full"
-                    refresh_token: "example-refresh-token"
+                    refresh_token: "demo-refresh"
                 web:
                   summary: "Маркер обновления только в cookie"
                   value:
-                    access_token: "example-access-token"
+                    access_token: "demo-access"
                     token_type: "Bearer"
                     expires_in: 900
                     session_scope: "full"
@@ -395,7 +395,7 @@ paths:
             schema:
               "$ref": "#/components/schemas/RefreshToken"
             example:
-              refresh_token: "sample-opaque-token"
+              refresh_token: "demo-opaque"
       responses:
         "200":
           description: "Операция выполнена."
@@ -426,15 +426,15 @@ paths:
                 android:
                   summary: "Маркер обновления в JSON"
                   value:
-                    access_token: "example-access-token"
+                    access_token: "demo-access"
                     token_type: "Bearer"
                     expires_in: 900
                     session_scope: "full"
-                    refresh_token: "example-refresh-token"
+                    refresh_token: "demo-refresh"
                 web:
                   summary: "Маркер обновления только в cookie"
                   value:
-                    access_token: "example-access-token"
+                    access_token: "demo-access"
                     token_type: "Bearer"
                     expires_in: 900
                     session_scope: "full"
@@ -2503,7 +2503,7 @@ components:
           minLength: 12
           maxLength: 128
           writeOnly: true
-          example: "demo-password-example"
+          example: "example-only!"
     Account:
       type: "object"
       additionalProperties: false
@@ -2559,7 +2559,7 @@ components:
           minLength: 12
           maxLength: 128
           writeOnly: true
-          example: "demo-password-example"
+          example: "example-only!"
         name:
           type: "string"
           minLength: 1
@@ -2593,7 +2593,7 @@ components:
           minLength: 1
           maxLength: 1024
           writeOnly: true
-          example: "sample-opaque-token"
+          example: "demo-opaque"
     EmailAddress:
       type: "object"
       additionalProperties: false
@@ -2614,14 +2614,14 @@ components:
           minLength: 1
           maxLength: 1024
           writeOnly: true
-          example: "sample-opaque-token"
+          example: "demo-opaque"
         new_password:
           type: "string"
           format: "password"
           minLength: 12
           maxLength: 128
           writeOnly: true
-          example: "demo-password-example"
+          example: "example-only!"
     RefreshToken:
       type: "object"
       additionalProperties: false
@@ -2632,7 +2632,7 @@ components:
           minLength: 1
           maxLength: 1024
           writeOnly: true
-          example: "sample-opaque-token"
+          example: "demo-opaque"
     TokenPair:
       type: "object"
       additionalProperties: false
@@ -2640,7 +2640,7 @@ components:
       properties:
         access_token:
           type: "string"
-          example: "example-access-token"
+          example: "demo-access"
         token_type:
           type: "string"
           enum: ["Bearer"]
@@ -2655,7 +2655,7 @@ components:
           example: "full"
         refresh_token:
           type: "string"
-          example: "example-refresh-token"
+          example: "demo-refresh"
     ModerationCommand:
       type: "object"
       additionalProperties: false
@@ -2726,14 +2726,14 @@ components:
           minLength: 1
           maxLength: 1024
           writeOnly: true
-          example: "sample-opaque-token"
+          example: "demo-opaque"
         password:
           type: "string"
           format: "password"
           minLength: 12
           maxLength: 128
           writeOnly: true
-          example: "demo-password-example"
+          example: "example-only!"
     Driver:
       type: "object"
       additionalProperties: false
